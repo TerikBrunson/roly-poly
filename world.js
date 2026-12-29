@@ -317,6 +317,12 @@ export class World {
       s.m.setMatrixAt(s.i, TMP.matrix); s.m.instanceMatrix.needsUpdate = true;
     }
     this.falling = this.falling.filter(s => this.crumble(s, dt));
+    // He grinds a path through the rubble, so he is never buried in it.
+    for (let i = 0, n = this.blocks?.count || 0; i < n; i++) {
+      const big = this.heap[i * 3 + 2]; if (!big || Math.hypot(this.heap[i * 3] - x, this.heap[i * 3 + 1] - z) > r + 5) continue;
+      this.heap[i * 3 + 2] = 0; TMP.position.set(this.heap[i * 3], 1.3, this.heap[i * 3 + 1]); TMP.rotation.set(0, i, 0); TMP.scale.set(big * 1.3, .35, big * 1.1); TMP.updateMatrix();
+      this.blocks.setMatrixAt(i, TMP.matrix); this.blocks.instanceMatrix.needsUpdate = true;
+    }
     return hit;
   }
   /** The building shudders, leans and goes down into the ground, leaving a heap of broken blocks. */
@@ -330,13 +336,13 @@ export class World {
   }
   rubble(s) {
     const MAX = 2600;
-    if (!this.blocks) { this.blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), MAX); this.blocks.frustumCulled = false; this.blocks.castShadow = this.blocks.receiveShadow = true; this.blocks.count = 0; this.laid = 0; this.blocks.setColorAt(0, s.color); this.scene.add(this.blocks); }
+    if (!this.blocks) { this.blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), MAX); this.blocks.frustumCulled = false; this.blocks.castShadow = this.blocks.receiveShadow = true; this.blocks.count = 0; this.laid = 0; this.heap = new Float32Array(MAX * 3); this.blocks.setColorAt(0, s.color); this.scene.add(this.blocks); }
     const xs = s.ring.map(p => p[0]), zs = s.ring.map(p => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, d = Math.max(...zs) - z0, want = Math.min(70, 8 + s.size * 1.1);
     for (let i = 0, put = 0; put < want && i < want * 4; i++) {
       const a = rand(i, x0), b = rand(z0, i), x = x0 + a * w, z = z0 + b * d; if (!inside(s.ring, x, z)) continue; put++;
       const big = 1.2 + rand(i, 7) * Math.min(4.5, 1.5 + s.size * .06), at = this.laid++ % MAX;
       TMP.position.set(x, 1 + big * .2, z); TMP.rotation.set(rand(i, 1) * 3, rand(i, 2) * 3, rand(i, 3) * 3); TMP.scale.set(big * 1.3, big * .8, big); TMP.updateMatrix();
-      this.blocks.setMatrixAt(at, TMP.matrix); this.blocks.setColorAt(at, i % 3 ? s.color : i % 2 ? DUST : STONE); this.blocks.count = Math.min(MAX, this.laid);
+      this.blocks.setMatrixAt(at, TMP.matrix); this.heap.set([x, z, big], at * 3); this.blocks.setColorAt(at, i % 3 ? s.color : i % 2 ? DUST : STONE); this.blocks.count = Math.min(MAX, this.laid);
     }
     this.blocks.instanceMatrix.needsUpdate = this.blocks.instanceColor.needsUpdate = true;
   }
