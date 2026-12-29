@@ -252,7 +252,7 @@ let charge = null, dash = null, flop = null, flopReady = 0, power = null, chain 
 function resetMoves() {
   charge = dash = flop = power = null; flopReady = chain = chainEnd = 0; coins = []; dodgedTower = false; $('combo').hidden = $('power').hidden = true; $('ultra').classList.remove('charging');
   if (!coinMesh) {
-    coinMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(2.6, 2.6, .8, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: .35, metalness: .2, emissive: '#6b4300' }), 240); coinMesh.frustumCulled = false; coinMesh.setColorAt(0, GOLD); scene.add(coinMesh);
+    coinMesh = new THREE.InstancedMesh(join([[new THREE.CylinderGeometry(4.6, 4.6, 1.2, 20).rotateX(Math.PI / 2), '#6a5240'], [new THREE.CylinderGeometry(3.6, 3.6, 1.8, 20).rotateX(Math.PI / 2), '#ffffff']]), new THREE.MeshBasicMaterial({ vertexColors: true }), 240); coinMesh.frustumCulled = false; coinMesh.setColorAt(0, GOLD); scene.add(coinMesh);
     const shape = new THREE.Shape([[-.5, 0], [.5, 0], [.5, .72], [1.3, .72], [0, 1], [-1.3, .72], [-.5, .72]].map(p => new THREE.Vector2(...p))); aim = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: '#ffc21a', transparent: true, opacity: .85, depthTest: false, side: THREE.DoubleSide })); aim.renderOrder = 4; aim.rotation.order = 'YXZ'; aim.visible = false; scene.add(aim);
   }
 }
@@ -296,11 +296,11 @@ function wreck(list) {
 }
 const middle = s => s.ring.reduce((a, p) => [a[0] + p[0] / s.ring.length, a[1] + p[1] / s.ring.length], [0, 0]);
 function drop(x, z, cash, size) { // gold is a quarter, silver a nickel
-  let left = Math.round(cash * 20); while (left > 0) { const worth = left >= 5 ? 5 : 1; left -= worth; const a = Math.random() * 7, d = 4 + Math.random() * Math.min(26, size * .6); coins.push({ x, z, tx: x + Math.cos(a) * d, tz: z + Math.sin(a) * d, cash: worth / 20, t: 0 }); }
+  let left = Math.round(cash * 20); while (left > 0) { const worth = left >= 5 ? 5 : 1; left -= worth; const a = Math.random() * 7, d = 4 + Math.random() * Math.min(26, size * .6); coins.push({ x, z, tx: x + Math.cos(a) * d + vel.x * .9, tz: z + Math.sin(a) * d + vel.z * .9, /* thrown ahead, so he rolls into them */ cash: worth / 20, t: 0 }); }
   while (coins.length > 240) run = collect(run, coins.shift().cash); // never lose what was earned
 }
 function moveCoins(dt, now) {
-  const R = dude.R, sticky = run.perks.magnet || 0, pull = (run.tier >= 1 ? 85 : 0) + 55 * sticky; let got = 0;
+  const R = dude.R, sticky = run.perks.magnet || 0, pull = (run.tier >= 1 ? 130 : 48) + 55 * sticky; let got = 0;
   coins = coins.filter(c => {
     c.t += dt; const k = Math.min(1, dt * 5); if (!c.fly) { c.x += (c.tx - c.x) * k; c.z += (c.tz - c.z) * k; }
     const d = Math.hypot(c.x - pos.x, c.z - pos.z); if (c.t > .35 && d < pull + R) c.fly = true;
@@ -308,7 +308,7 @@ function moveCoins(dt, now) {
     if (c.t > .3 && d < R + 9) { got += c.cash; return false; } return c.t < 25;
   });
   if (got && !ending) { run = collect(run, got); if (now - (sfx.coined || 0) > 60) { sfx.coined = now; sfx.coin(); } }
-  for (let i = 0; i < 240; i++) { const c = coins[i]; T3.scale.setScalar(c ? c.t > 21 && Math.sin(now / 60) > 0 ? .4 : c.cash > .1 ? 1.35 : 1 : 0); if (c) { T3.position.set(c.x, 6 + Math.sin(now / 200 + i) + (c.fly ? 4 : 0), c.z); T3.rotation.set(0, now / 260 + i, 0); coinMesh.setColorAt(i, c.cash > .1 ? GOLD : SILVER); } T3.updateMatrix(); coinMesh.setMatrixAt(i, T3.matrix); }
+  for (let i = 0; i < 240; i++) { const c = coins[i]; T3.scale.setScalar(c ? c.t > 21 && Math.sin(now / 60) > 0 ? .4 : c.cash > .1 ? 1.9 : 1.5 : 0); if (c) { T3.position.set(c.x, 10 + Math.sin(now / 200 + i) + (c.fly ? 4 : 0), c.z); T3.rotation.set(0, now / 260 + i, 0); coinMesh.setColorAt(i, c.cash > .1 ? GOLD : SILVER); } T3.updateMatrix(); coinMesh.setMatrixAt(i, T3.matrix); }
   coinMesh.instanceMatrix.needsUpdate = coinMesh.instanceColor.needsUpdate = true;
 }
 let waiting = null; // the food's power kicks in when he leaves the table
@@ -524,5 +524,5 @@ async function morning() {
   };
 }
 
-if (params.has('debug')) window.roly = { get run() { return run; }, get pos() { return pos; }, get town() { return town; }, get best() { return best; }, get open() { return open; }, get fps() { return tick; }, shops, get stats() { return stats; }, get zoom() { return zoom; }, get coins() { return coins.length; }, get perks() { return career.perks; }, get power() { return power?.p; }, get flopping() { return !!flop; }, get tuck() { return dude.tuck; }, get size0() { return career.size; }, walls: () => [...world.near('solids', pos.x, pos.z, 30)].filter(s => s.keep).map(s => s.ring.map(p => [Math.round(p[0] - pos.x), Math.round(p[1] - pos.z)]).slice(0, 8)), kept: () => { let up = 0, down = 0; for (const t of world.tiles.values()) for (const l of t.solids.values()) for (const s of l) if (s.keep) s.down ? down++ : up++; return { up, down }; }, info: () => gl.info.render,
+if (params.has('debug')) window.roly = { get run() { return run; }, get pos() { return pos; }, get town() { return town; }, get best() { return best; }, get open() { return open; }, get fps() { return tick; }, shops, get stats() { return stats; }, get zoom() { return zoom; }, get coins() { return coins.length; }, coinInfo() { const a = coins.slice(0, 6).map(c => { const v = new THREE.Vector3(c.x, 10, c.z).project(camera); return { away: Math.round(Math.hypot(c.x - pos.x, c.z - pos.z)), t: +c.t.toFixed(2), cash: c.cash, sx: +((v.x + 1) / 2).toFixed(2), sy: +((1 - v.y) / 2).toFixed(2) }; }); return { inScene: coinMesh.parent === scene, visible: coinMesh.visible, count: coinMesh.count, a }; }, get perks() { return career.perks; }, get power() { return power?.p; }, get flopping() { return !!flop; }, get tuck() { return dude.tuck; }, get size0() { return career.size; }, walls: () => [...world.near('solids', pos.x, pos.z, 30)].filter(s => s.keep).map(s => s.ring.map(p => [Math.round(p[0] - pos.x), Math.round(p[1] - pos.z)]).slice(0, 8)), kept: () => { let up = 0, down = 0; for (const t of world.tiles.values()) for (const l of t.solids.values()) for (const s of l) if (s.keep) s.down ? down++ : up++; return { up, down }; }, info: () => gl.info.render,
   go(id) { const s = shops.get(id); if (open) leaveShop(); pos = { x: s.x, z: s.z }; vel = { x: 0, z: 0 }; armed = null; driven = true; }, feed(n) { run = { ...run, eaten: run.eaten + n, tier: Math.max(run.tier, TIERS.findLastIndex(t => run.eaten + n >= t.at)) }; }, size(n) { career.size = n; }, rich() { run = { ...run, money: 50 }; }, digest(clock) { run = { ...run, stomach: 0, clock }; } };
