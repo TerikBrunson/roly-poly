@@ -54,8 +54,8 @@ export class Hero {
     const bounce = Math.sin(this.phase * 1.6) * this.wobble, s = this.root.scale; s.set(1 - bounce * .5, 1 + bounce, 1 - bounce * .5);
     // Rolling, he tucks his head, arms and legs in; when he stops he pops back up onto his feet.
     this.tuck += ((rolling ? 1 : 0) - this.tuck) * Math.min(1, dt * 9); const t = this.tuck;
-    this.head.position.y = this.headY - 3.2 * t; this.legs.forEach(g => { g.rotation.x = 0; g.scale.setScalar(1 - .6 * t); });
-    this.arms.forEach((g, i) => { g.rotation.set(0, 0, g.rest + Math.sin(this.phase * .5) * .06 * (i ? 1 : -1)); g.scale.setScalar(1 - .35 * t); });
+    this.head.position.y = this.headY - 6 * t; this.head.scale.setScalar((1 + this.bulk * .35) * (1 - .12 * t)); this.legs.forEach(g => { g.rotation.x = 0; g.scale.setScalar(1 - .85 * t); });
+    this.arms.forEach((g, i) => { g.rotation.set(0, 0, g.rest + Math.sin(this.phase * .5) * .06 * (i ? 1 : -1)); g.scale.setScalar(1 - .6 * t); });
     if (rolling) {
       if (v > .5) { q.premultiply(TURN.setFromAxisAngle(AXIS.set(vz / v, 0, -vx / v), v * dt / this.H)); this.facing = Math.atan2(vx, vz); }
     } else q.slerp(TURN.setFromAxisAngle(up, this.facing), Math.min(1, dt * 9));

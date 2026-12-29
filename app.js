@@ -97,7 +97,7 @@ async function begin(lat, lon) {
 }
 
 /* ---- The 3D stage ---- */
-let gl, scene, camera, light, world, dude, puffs, stage = 0;
+let gl, scene, camera, light, world, dude, puffs, arrow, stage = 0;
 function setup() {
   gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -106,6 +106,9 @@ function setup() {
   light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0006; light.shadow.normalBias = .6;
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: '#97d269' })); grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass);
   dude = new Hero(); scene.add(dude.root);
+  // An arrow over his head, so he is easy to find from high up.
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; x.lineJoin = 'round'; x.beginPath(); x.moveTo(22, 28); x.lineTo(106, 28); x.lineTo(64, 106); x.closePath(); x.lineWidth = 26; x.strokeStyle = '#fff'; x.stroke(); x.lineWidth = 10; x.strokeStyle = x.fillStyle = '#e5322d'; x.stroke(); x.fill();
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; arrow = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, fog: false })); arrow.renderOrder = 9; scene.add(arrow);
   puffs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshLambertMaterial(), PUFFS); puffs.frustumCulled = false; puffs.list = []; scene.add(puffs);
   puffs.setColorAt(0, new THREE.Color('#ffffff'));
 }
@@ -295,6 +298,7 @@ function frame(now) {
   shake *= Math.exp(-dt * 9); const j = still ? 0 : shake;
   camera.position.set(camera.at.x + Math.sin(now / 17) * j, camera.at.far * .76, camera.at.z + camera.at.far * .65 + Math.cos(now / 13) * j); camera.lookAt(camera.at.x, dude.mid + (open ? hop : 0), camera.at.z);
   scene.fog.near = camera.at.far * 1.1 + 420; scene.fog.far = camera.at.far * 1.25 + 900;
+  const tag = camera.at.far * .055; arrow.visible = !open && !ending && camera.at.far > R * 28; arrow.scale.setScalar(tag); arrow.position.set(pos.x, dude.mid + dude.H + 12 + hop + tag * (.6 + Math.sin(now / 220) * .08), pos.z);
   shade.value.set(pos.x, dude.mid + hop, pos.z, R + 9);
   light.target.position.set(pos.x, 0, pos.z); light.position.set(pos.x - 270, 520, pos.z + 205);
   const span = Math.min(620, camera.at.far * .8), s = light.shadow.camera; if (Math.abs(s.right - span) > 12) { s.left = s.bottom = -span; s.right = s.top = span; s.near = 20; s.far = 1500; s.updateProjectionMatrix(); }

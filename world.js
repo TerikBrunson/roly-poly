@@ -319,21 +319,26 @@ export class World {
     this.falling = this.falling.filter(s => this.crumble(s, dt));
     return hit;
   }
-  /** Walls drop at different speeds, lean and scatter, and end as a low heap of rubble. */
+  /** The building shudders, leans and goes down into the ground, leaving a heap of broken blocks. */
   crumble(s, dt) {
-    const g = s.mesh.geometry, pos = g.attributes.position, from = s.from * 3, n = (s.to - s.from) * 3;
-    if (!s.was) {
-      s.was = pos.array.slice(from, from + n); s.t = 0; const c = g.attributes.color, w = g.attributes.win;
-      for (let i = s.from; i < s.to; i++) { const k = .62 + rand(i, 3) * .3; for (let j = 0; j < 3; j++) c.array[i * 3 + j] = c.array[i * 3 + j] * .45 + k * [.5, .47, .44][j]; w.array[i * 2] = -1; }
-      c.addUpdateRange(from, n); c.needsUpdate = true; w.addUpdateRange(s.from * 2, n / 3 * 2); w.needsUpdate = true;
+    const pos = s.mesh.geometry.attributes.position, from = s.from * 3, n = (s.to - s.from) * 3;
+    if (!s.was) { s.was = pos.array.slice(from, from + n); s.t = 0; s.lean = [rand(s.from, 1) - .5, rand(s.from, 2) - .5]; this.rubble(s); }
+    s.t += dt; const k = Math.min(1, s.t / .75), e = k * k, drop = e * (s.h + 9), shiver = (1 - k) * .7;
+    const sx = Math.sin(s.t * 70) * shiver, sz = Math.cos(s.t * 83) * shiver;
+    for (let i = 0; i < n; i += 3) { const y = s.was[i + 1]; pos.array[from + i] = s.was[i] + sx + y * s.lean[0] * e; pos.array[from + i + 1] = y - drop; pos.array[from + i + 2] = s.was[i + 2] + sz + y * s.lean[1] * e; }
+    pos.addUpdateRange(from, n); pos.needsUpdate = true; if (k === 1) s.was = null; return k < 1;
+  }
+  rubble(s) {
+    const MAX = 2600;
+    if (!this.blocks) { this.blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), MAX); this.blocks.frustumCulled = false; this.blocks.castShadow = this.blocks.receiveShadow = true; this.blocks.count = 0; this.laid = 0; this.blocks.setColorAt(0, s.color); this.scene.add(this.blocks); }
+    const xs = s.ring.map(p => p[0]), zs = s.ring.map(p => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, d = Math.max(...zs) - z0, want = Math.min(70, 8 + s.size * 1.1);
+    for (let i = 0, put = 0; put < want && i < want * 4; i++) {
+      const a = rand(i, x0), b = rand(z0, i), x = x0 + a * w, z = z0 + b * d; if (!inside(s.ring, x, z)) continue; put++;
+      const big = 1.2 + rand(i, 7) * Math.min(4.5, 1.5 + s.size * .06), at = this.laid++ % MAX;
+      TMP.position.set(x, 1 + big * .2, z); TMP.rotation.set(rand(i, 1) * 3, rand(i, 2) * 3, rand(i, 3) * 3); TMP.scale.set(big * 1.3, big * .8, big); TMP.updateMatrix();
+      this.blocks.setMatrixAt(at, TMP.matrix); this.blocks.setColorAt(at, i % 3 ? s.color : i % 2 ? DUST : STONE); this.blocks.count = Math.min(MAX, this.laid);
     }
-    s.t += dt; let busy = false;
-    for (let i = 0; i < n; i += 3) {
-      const x = s.was[i], y = s.was[i + 1], z = s.was[i + 2], a = rand(x, z + y), b = rand(z, x + y), k = Math.min(1, Math.max(0, s.t - a * .22) / (.4 + b * .35)); if (k < 1) busy = true;
-      const e = k * k, spread = Math.min(9, 2 + s.size * .12) * e, heap = 1.2 + a * Math.min(6, 1.5 + s.size * .06);
-      pos.array[from + i] = x + (a - .5) * 2 * spread; pos.array[from + i + 1] = y < .1 ? .1 : y + (Math.min(y, heap) - y) * e; pos.array[from + i + 2] = z + (b - .5) * 2 * spread;
-    }
-    pos.addUpdateRange(from, n); pos.needsUpdate = true; if (!busy) s.was = null; return busy;
+    this.blocks.instanceMatrix.needsUpdate = this.blocks.instanceColor.needsUpdate = true;
   }
   /** Goes straight through ordinary buildings, bringing them down. Restaurants stay up, and he slides round them. */
   bump(x, z, r) {
@@ -348,6 +353,6 @@ export class World {
   clear(x, z, r) { for (const s of this.near('solids', x, z, r)) if (!s.down && pushOut(s.ring, x, z, r)) { s.down = true; this.falling.push(s); } }
   swimming(x, z) { for (const t of this.tiles.values()) for (const q of t.water || []) if (inside(q[0], x, z) && !q.slice(1).some(h => inside(h, x, z)) && !this.onRoad(t, x, z)) return true; return false; }
   onRoad(t, x, z) { return t.roads.some(({ l, half }) => l.some((p, i) => i && nearestOn(l[i - 1][0], l[i - 1][1], p[0], p[1], x, z).d < half + 3)); }
-  dispose() { for (const t of this.tiles.values()) { t.gone = true; for (const m of t.meshes || []) { this.scene.remove(m); if (!m.isInstancedMesh) m.geometry.dispose(); else m.dispose(); } } this.tiles.clear(); }
+  dispose() { if (this.blocks) { this.scene.remove(this.blocks); this.blocks.dispose(); } for (const t of this.tiles.values()) { t.gone = true; for (const m of t.meshes || []) { this.scene.remove(m); if (!m.isInstancedMesh) m.geometry.dispose(); else m.dispose(); } } this.tiles.clear(); }
 }
-const TMP = new THREE.Object3D();
+const TMP = new THREE.Object3D(), DUST = col('#d9cdbd'), STONE = col('#8d8792');
