@@ -31,9 +31,18 @@ export const speed = s => isRolling(s) ? 120 : 80 - 35 * gained(s) / RULES.rollA
 
 export function trip(s, place, town) {
   // 1.3: streets are longer than a straight line. Spread-out towns move him faster so they stay playable.
-  const meters = metersBetween(s, place) * 1.3, felt = meters / (town.radius / 2500);
-  return { meters, minutes: Math.ceil(felt / speed(s)), burn: Math.round(felt * .06 * (isRolling(s) ? .5 : 1 + gained(s) / RULES.ballAt)) };
+  const meters = metersBetween(s, place) * 1.3;
+  return { meters, minutes: Math.ceil(meters / pace(town) / speed(s)), burn: Math.round(burnFor(s, meters, town)) };
 }
+export const pace = town => Math.min(2, Math.max(1, town.radius / 2500));
+const burnFor = (s, meters, town) => meters / pace(town) * .06 * (isRolling(s) ? .5 : 1 + gained(s) / RULES.ballAt);
+/** The player steering him about: distance burns calories, time digests. */
+export function roam(s, meters, minutes, town) {
+  const n = { ...s, burned: s.burned + burnFor(s, meters, town) };
+  pass(n, Math.min(minutes, RULES.end - s.clock));
+  return n;
+}
+export const enter = (s, place) => ({ ...s, lat: place.lat, lon: place.lon, place: place.id, log: { prev: s.log, entry: { type: 'go', id: place.id, place: place.name } } });
 const pass = (s, minutes) => { s.clock += minutes; s.stomach = Math.max(0, s.stomach - minutes * RULES.digestPerMinute); };
 
 export function travel(s, place, town) {
@@ -69,11 +78,20 @@ export function eat(s, place, item, town) {
   pass(n, RULES.orderMinutes);
   n.money = cents(s.money - q.price); n.spent = cents(s.spent + q.price);
   n.eaten += q.cal; n.protein += q.protein;
-  n.log = { prev: s.log, entry: { type: 'eat', place: place.name, item: item.name, price: q.price, cal: q.cal, deal: q.deal } };
+  n.log = { prev: s.log, entry: { type: 'eat', place: place.name, item: item.name, price: q.price, cal: q.cal, deal: q.deal, at: s.clock + q.wait } };
   return n;
 }
 
-function random(seed) { // same text, same numbers, on every phone
+/** What the player gets when he asks for something. Prices are secret, so being refused is how he finds out. */
+export function order(s, place, item, town) {
+  const q = quote(s, place, item, town);
+  if (q.reason === 'money') return { no: 'money' };
+  if (q.wait) return { no: 'full' };
+  if (q.reason) return { no: 'time' };
+  return { run: eat(s, place, item, town) };
+}
+
+export function random(seed) { // same text, same numbers, on every phone
   let h = 1779033703;
   for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
   return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
@@ -88,7 +106,7 @@ export function addDeals(town, date) {
     let deal;
     if (kind < .4) deal = { item: item.name, times: .5, from: 0, to: 1440, text: `Half off ${item.name}` };
     else if (kind < .75) deal = { times: .65, from: h * 60, to: (h + 2) * 60, text: `35% off everything, ${clock(h)} to ${clock(h + 2)}` };
-    else deal = { item: item.name, price: Math.min(1, item.price / 2), once: true, from: 0, to: 1440, text: `First ${item.name} for $${Math.min(1, item.price / 2).toFixed(2)}` };
+    else deal = { item: item.name, price: Math.min(1, item.price / 2), once: true, from: 0, to: 1440, text: `First ${item.name} is nearly free` };
     return { ...p, deal };
   });
   return { ...town, places };

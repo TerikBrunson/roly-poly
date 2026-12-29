@@ -1,47 +1,57 @@
+import * as THREE from './vendor/three.module.min.js';
 import { menuOf } from './menus.js';
 import { findTown, metersBetween } from './places.js';
-import { RULES, MODES, newRun, trip, travel, quote, eat, checkIn, gained, fatness, isRolling, capacity, history, madeIt, addDeals, percent } from './game.js';
-import { dude } from './dude.js';
+import { RULES, MODES, newRun, roam, enter, order, checkIn, gained, isRolling, speed, pace, capacity, history, madeIt, addDeals, percent } from './game.js';
+import { World, hero as shade, join } from './world.js';
+import { Hero, Portrait, sun } from './hero.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const usd = n => (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2);
 const num = n => Math.round(n).toLocaleString('en-US');
-const time = m => `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')}${m < 720 ? 'am' : 'pm'}`;
-const mins = m => m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
+const time = m => { m = Math.floor(m); return `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, '0')}${m < 720 ? 'am' : 'pm'}`; };
 const miles = m => `${(m / 1609.34).toFixed(1)} mi`;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const params = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const MINUTES = .75; // game minutes per real second
 
 const svg = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
-  burger: ['#d42a26', svg('<path d="M4 10a8 6 0 0 1 16 0zM4 14h16M5 18h14"/>')],
-  pizza: ['#c2560c', svg('<path d="M4 6q8-4 16 0L12 21z"/><path d="M10 10h.1M14 11h.1M12 15h.1"/>')],
-  taco: ['#8a6100', svg('<path d="M3 17a9 9 0 0 1 18 0z"/><path d="M7 8l1-2 2 1 2-2 2 2 2-1 1 2"/>')],
-  chicken: ['#a3461f', svg('<path d="M9 15c-3-4 0-10 5-10s7 6 3 9c-2 2-5 3-8 1zM9 15l-4 4M4 18l2 2"/>')],
-  sandwich: ['#2f7a33', svg('<path d="M3 9q9-6 18 0v2H3zM3 15h18v2q0 2-2 2H5q-2 0-2-2z"/>')],
-  coffee: ['#6b3f26', svg('<path d="M5 9h12v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 10h2a2 2 0 0 1 0 5h-2M9 5V3M13 5V3"/>')],
-  bowl: ['#7a2f8f', svg('<path d="M3 11h18a9 9 0 0 1-18 0zM10 8l5-5M14 8l5-4"/>')],
-  icecream: ['#c02a6d', svg('<path d="M7 11a5 5 0 1 1 10 0zM7.5 11L12 21l4.500-10"/>')],
-  plate: ['#3f5578', svg('<path d="M7 3v18M4 3v4a3 3 0 0 0 6 0V3M17 21V3q-3 3-3 9h3"/>')],
+  burger: ['#d42a26', '<path d="M4 10a8 6 0 0 1 16 0zM4 14h16M5 18h14"/>'],
+  pizza: ['#c2560c', '<path d="M4 6q8-4 16 0L12 21z"/><path d="M10 10h.1M14 11h.1M12 15h.1"/>'],
+  taco: ['#8a6100', '<path d="M3 17a9 9 0 0 1 18 0z"/><path d="M7 8l1-2 2 1 2-2 2 2 2-1 1 2"/>'],
+  chicken: ['#a3461f', '<path d="M9 15c-3-4 0-10 5-10s7 6 3 9c-2 2-5 3-8 1zM9 15l-4 4M4 18l2 2"/>'],
+  sandwich: ['#2f7a33', '<path d="M3 9q9-6 18 0v2H3zM3 15h18v2q0 2-2 2H5q-2 0-2-2z"/>'],
+  coffee: ['#6b3f26', '<path d="M5 9h12v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM17 10h2a2 2 0 0 1 0 5h-2M9 5V3M13 5V3"/>'],
+  bowl: ['#7a2f8f', '<path d="M3 11h18a9 9 0 0 1-18 0zM10 8l5-5M14 8l5-4"/>'],
+  icecream: ['#c02a6d', '<path d="M7 11a5 5 0 1 1 10 0zM7.5 11L12 21l4.500-10"/>'],
+  plate: ['#3f5578', '<path d="M7 3v18M4 3v4a3 3 0 0 0 6 0V3M17 21V3q-3 3-3 9h3"/>'],
 };
 const X = svg('<path d="M5 5l14 14M19 5L5 19"/>');
 const kind = p => ICON[menuOf(p.menu).kind];
 
-let map, guy, town, run, selected, busy = false, bestP, best, shownFat = 0, pins = new Map();
+/* ---- Sound: a few made-up noises, no files ---- */
+let ac, muted = false; try { muted = localStorage.getItem('muted') === '1'; } catch {}
+function noise(freq, to, len, type = 'triangle', vol = .18, wait = 0) {
+  if (muted) return;
+  try {
+    ac ||= new AudioContext(); if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + wait; o.type = type;
+    o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch {}
+}
+const sfx = { chomp: () => [0, .16, .32].forEach(w => noise(260, 90, .1, 'square', .07, w)), crush: () => noise(120, 38, .28, 'sawtooth', .16), bonk: () => noise(190, 70, .16), no: () => { noise(220, 200, .14, 'square', .06); noise(160, 140, .22, 'square', .06, .16); }, door: () => { noise(660, 660, .1, 'sine', .12); noise(880, 880, .16, 'sine', .12, .1); }, roll: () => [330, 440, 550, 660].forEach((f, i) => noise(f, f, .16, 'triangle', .14, i * .09)) };
+const showMute = () => { $('mute').innerHTML = svg(muted ? '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>' : '<path d="M4 9v6h4l5 4V5L8 9zM17 9q2 3 0 6M20 6q4 6 0 12"/>'); $('mute').setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); };
+$('mute').onclick = () => { muted = !muted; try { localStorage.setItem('muted', muted ? '1' : '0'); } catch {} showMute(); }; showMute();
 
 /* ---- The start screen ---- */
-let toyFat = .05, toyTarget = .3;
-(function toyLoop() {
-  if ($('start').hidden) return;
-  toyFat += (toyTarget - toyFat) * .12;
-  toyTarget = Math.max(.12, toyTarget - .0012);
-  $('toy').innerHTML = dude(toyFat, { mouth: toyTarget - toyFat > .03 ? 'open' : 'smile' });
-  if (!still) requestAnimationFrame(toyLoop);
-})();
-$('toy').onclick = () => { toyTarget = Math.min(1, toyTarget + .2); if (still) $('toy').innerHTML = dude(toyFat = toyTarget); };
-
+let portrait; try { portrait = new Portrait(); } catch {}
+function pose(el, bulk, shrink) { if (!portrait) return; portrait.target = bulk; portrait.shrink = shrink; portrait.hide(); requestAnimationFrame(() => portrait.show(el, still)); }
+pose($('toy'), .35, true);
+$('toy').onclick = () => { if (portrait) portrait.target = Math.min(1.3, portrait.target + .22); sfx.chomp(); };
 const say = t => $('status').textContent = t;
+if (!portrait) say('This game needs 3D graphics, and this browser has them turned off.');
 function lock(on) { for (const b of $('start').querySelectorAll('button:not(#toy), input')) b.disabled = on; }
 const locate = opts => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, opts) : no(Error('none')));
 
@@ -54,13 +64,16 @@ $('cityForm').onsubmit = async e => {
   e.preventDefault();
   const q = $('city').value.trim(); if (!q) return $('city').focus();
   lock(true); say(`Looking up ${q}...`);
-  try {
-    const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
-    if (!r[0]) { lock(false); return say(`No place called "${q}" was found. Try adding the state.`); }
-    await begin(+r[0].lat, +r[0].lon);
-  } catch { lock(false); say('The city lookup is not answering. Try again in a moment.'); }
+  let r;
+  try { r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json(); }
+  catch { lock(false); return say('The city lookup is not answering. Try again in a moment.'); }
+  if (!r[0]) { lock(false); return say(`No place called "${q}" was found. Try adding the state.`); }
+  begin(+r[0].lat, +r[0].lon);
 };
+const spot = params.get('at')?.split(',').map(Number); // ?at=39.768,-86.158 fills in a spot, for testing
+if (spot?.length === 2 && spot.every(Number.isFinite)) $('here').onclick = () => { lock(true); begin(...spot); };
 
+let town;
 async function begin(lat, lon) {
   const at = { lat: +lat.toFixed(3), lon: +lon.toFixed(3) }; // about a block; the exact spot never leaves the phone
   say('Finding food near there...');
@@ -69,218 +82,277 @@ async function begin(lat, lon) {
   catch { lock(false); return say('The restaurant lookup is busy. Wait a few seconds and try again.'); }
   if (!found.places.length) { lock(false); return say('No restaurants on the map around there. Try a bigger town.'); }
   town = addDeals(found, today());
-  lock(false); say('');
-  play(document.querySelector('[name=mode]:checked').value);
+  await play(document.querySelector('[name=mode]:checked').value);
 }
 
+/* ---- The 3D stage ---- */
+let gl, scene, camera, light, world, dude, puffs, stage = 0;
+function setup() {
+  gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe6f5'); scene.fog = new THREE.Fog('#bfe6f5', 600, 1300);
+  camera = new THREE.PerspectiveCamera(42, 1, 8, 2200); light = sun(scene);
+  light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0006; light.shadow.normalBias = .6;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: '#97d269' })); grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass);
+  dude = new Hero(); scene.add(dude.root);
+  puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), 70); puffs.frustumCulled = false; puffs.list = []; scene.add(puffs);
+  puffs.setColorAt(0, new THREE.Color('#ffffff'));
+}
+function burst(x, y, z, n, colors, force = 26) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = force * (.4 + Math.random()); puffs.list.push({ x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: force * (.6 + Math.random()), s: 1 + Math.random() * 1.8, t: .8, c: new THREE.Color(colors[i % colors.length]) }); }
+  puffs.list = puffs.list.slice(-70);
+}
+/** Names go to the closest restaurants first; any that would overlap shrink to a badge, or step aside. */
+const V3 = new THREE.Vector3();
+function tidySigns() {
+  const taken = [], W = innerWidth, H = innerHeight, fits = r => !taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1]);
+  for (const { s } of [...shops.values()].filter(s => s.real && s.group.visible).map(s => ({ s, d: Math.hypot(s.x - pos.x, s.z - pos.z) })).sort((a, b) => a.d - b.d)) {
+    const at = y => { V3.set(s.x, y, s.z).project(camera); return [(V3.x + 1) / 2 * W, (1 - V3.y) / 2 * H]; };
+    const [x, mid] = at(s.sign.position.y), high = Math.abs(at(s.sign.position.y + s.sign.scale.y / 2)[1] - mid) * 2.2, box = (w, top, bottom) => [x - w / 2 - 2, mid + high * top, x + w / 2 + 2, mid + high * bottom];
+    const name = box(high * s.sign.wide, -.5, .5), badge = box(high * .6, -.5, .25);
+    const inView = name[0] > 0 && name[2] < W; let use = null;
+    if (inView && fits(name)) { use = s.sign.full; taken.push(name); } else if (fits(badge)) { use = s.sign.plain; taken.push(badge); }
+    s.sign.visible = !!use; if (use) { s.sign.material = use; s.sign.ratio = use === s.sign.full ? s.sign.wide : 150 / 236; }
+  }
+}
+const T3 = new THREE.Object3D();
+function drawPuffs(dt) {
+  puffs.list = puffs.list.filter(p => (p.t -= dt) > 0);
+  for (let i = 0; i < 70; i++) {
+    const p = puffs.list[i]; T3.scale.setScalar(p ? p.s * Math.min(1, p.t * 3) : 0);
+    if (p) { p.vy -= 70 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y = Math.max(1, p.y + p.vy * dt); T3.position.set(p.x, p.y, p.z); puffs.setColorAt(i, p.c); }
+    T3.updateMatrix(); puffs.setMatrixAt(i, T3.matrix);
+  }
+  puffs.instanceMatrix.needsUpdate = true; puffs.instanceColor.needsUpdate = true;
+}
+
+// A toy restaurant with a striped awning, a sign you can read from down the street, and a ring to roll into.
+const shops = new Map();
+function shopSign(p) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), [color, icon] = kind(p), font = '700 40px Rubik, sans-serif';
+  x.font = font; let name = p.name; while (name.length > 4 && x.measureText(name).width > 400) name = name.slice(0, -2).trimEnd() + '…';
+  const w = c.width = Math.ceil(Math.max(180, x.measureText(name).width + 44)); c.height = 236;
+  const pill = (y, h, fill, text, ink, f) => { x.font = f; const tw = Math.min(w, x.measureText(text).width + 40); x.fillStyle = fill; x.beginPath(); x.roundRect((w - tw) / 2, y, tw, h, h / 2); x.fill(); x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, y + h / 2 + 2); };
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(w / 2, 104, 66, 0, 7); x.fill(); x.fillStyle = color; x.beginPath(); x.arc(w / 2, 104, 57, 0, 7); x.fill();
+  x.save(); x.translate(w / 2 - 42, 62); x.scale(3.5, 3.5); x.strokeStyle = '#fff'; x.lineWidth = 2; x.lineCap = x.lineJoin = 'round'; for (const m of icon.matchAll(/ d="([^"]+)"/g)) x.stroke(new Path2D(m[1])); x.restore();
+  pill(176, 56, '#2b1238', name, '#fff', font);
+  if (p.deal) pill(8, 44, '#ffc21a', 'Deal', '#2b1238', '700 32px Rubik, sans-serif');
+  const look = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, fog: false }); };
+  const dot = document.createElement('canvas'); dot.width = 150; dot.height = 236; dot.getContext('2d').drawImage(c, w / 2 - 75, 0, 150, 172, 0, 0, 150, 172); // the badge alone, for when names would collide
+  const s = new THREE.Sprite(look(c)); Object.assign(s, { full: s.material, plain: look(dot), wide: w / 236, ratio: w / 236, renderOrder: 5 }); return s;
+}
+function openShop(p, x, z) {
+  shops.get(p.id)?.group?.removeFromParent();
+  const color = kind(p)[0], group = new THREE.Group(), slats = Array.from({ length: 6 }, (_, i) => [new THREE.BoxGeometry(2.4, .7, 5), i % 2 ? '#ffffff' : color, -6 + i * 2.4, 8, 7.5]);
+  const hut = new THREE.Mesh(join([[new THREE.BoxGeometry(14, 10, 11), '#fff4e2', 0, 5], [new THREE.BoxGeometry(15.5, 1.8, 12.5), color, 0, 10.8], [new THREE.BoxGeometry(3.4, 6, .5), '#6b3f26', -3.4, 3, 5.7], [new THREE.BoxGeometry(5, 3.6, .5), '#7cc7ea', 2.8, 4.6, 5.7], ...slats]), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  hut.castShadow = true;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(13.5, 16.5, 40), new THREE.MeshBasicMaterial({ color: p.deal ? '#ffc21a' : '#ffffff', transparent: true, opacity: .9 })); ring.rotation.x = -Math.PI / 2; ring.position.y = 1.7;
+  const sign = shopSign(p); sign.position.y = 27; group.add(hut, ring, sign); group.position.set(x, 0, z); scene.add(group);
+  shops.set(p.id, { p, x, z, group, sign, ring, hut, real: true });
+}
+
+/* ---- A run ---- */
+let run, best, bestP, pos, vel, armed, open, over, rolled, stats, seen = 0;
 function askRobot(mode) {
   best = null;
   bestP = new Promise((ok, no) => {
     const w = new Worker('robot.js', { type: 'module' });
-    w.onmessage = e => { w.terminate(); ok(best = e.data.best); };
-    w.onerror = no;
-    w.postMessage({ mode, town });
+    w.onmessage = e => { w.terminate(); ok(best = e.data.best); }; w.onerror = no; w.postMessage({ mode, town });
   });
   bestP.catch(() => {});
 }
-
-function play(mode) {
-  run = newRun(mode, town); selected = null; busy = false; shownFat = 0;
-  askRobot(mode);
-  $('start').hidden = $('result').hidden = true; $('hud').hidden = $('sheet').hidden = false;
-  drawMap(); hud(); nearby();
+async function play(mode) {
+  const mine = ++stage; run = newRun(mode, town); askRobot(mode);
+  say('Building your town...');
+  try {
+    if (!gl) setup();
+    await document.fonts.load('600 44px Rubik');
+    world?.dispose(); for (const s of shops.values()) s.group?.removeFromParent(); shops.clear();
+    world = new World(scene, town.at, town.places, openShop);
+    for (const p of town.places) { const { x, z } = world.toXZ(p); shops.set(p.id, { p, x, z }); } // rough spots until their streets load
+    await world.update(0, 0);
+    if (!world.tiles.get(world.home())) throw Error('no map');
+  } catch (e) { console.warn(e); lock(false); $('start').hidden = false; $('result').hidden = true; return say('The map would not load. Check your connection and try again.'); }
+  if (mine !== stage) return;
+  pos = world.kerb(); vel = { x: 0, z: 0 }; world.clear(pos.x, pos.z, 10);
+  armed = null; open = null; over = false; rolled = false; stats = { flat: 0, cars: 0, meters: 0 };
+  dude.shape(0); dude.facing = 0; dude.tilt.quaternion.identity(); camera.ready = false;
+  lock(false); say(''); portrait?.hide();
+  $('start').hidden = $('result').hidden = $('sheet').hidden = true; $('hud').hidden = $('tools').hidden = false; $('goals').hidden = mode !== 'deal'; $('view').hidden = false;
+  toast('Drag anywhere to move. Roll into a ring to eat.', 5000); hud(); size(); last = performance.now(); requestAnimationFrame(frame);
 }
 
-/* ---- The map ---- */
-async function drawMap() {
-  if (map) map.remove();
-  pins.clear();
-  map = new maplibregl.Map({ container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty', center: [town.at.lon, town.at.lat], zoom: zoomFor(), pitch: 48, maxPitch: 60, attributionControl: false,
-    padding: pad() });
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), innerWidth < 800 ? 'top-right' : 'bottom-right');
-  const el = document.createElement('div'); el.id = 'guy';
-  el.innerHTML = '<div class="bob"></div>';
-  guy = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([town.at.lon, town.at.lat]).addTo(map);
-  drawGuy();
-  for (const p of town.places) {
-    const b = document.createElement('button'), [c, icon] = kind(p);
-    b.className = 'pin' + (p.guessed ? ' guessed' : '') + (p.deal ? ' deal' : '');
-    b.style.setProperty('--c', c); b.innerHTML = `<i>${icon}</i>`;
-    b.setAttribute('aria-label', p.name + (p.deal ? ', deal today' : ''));
-    b.dataset.id = p.id;
-    b.onclick = e => { e.stopPropagation(); if (!busy) show(p); };
-    new maplibregl.Marker({ element: b }).setLngLat([p.lon, p.lat]).addTo(map);
-    pins.set(p.id, b);
+/* ---- Steering ---- */
+const keys = new Set(), stick = { on: false };
+const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+addEventListener('keydown', e => { if (e.code === 'Escape' && open) return leaveShop(); if (KEY[e.code] && !open && $('start').hidden && $('result').hidden) { small(); keys.add(KEY[e.code]); e.preventDefault(); } });
+addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
+$('view').onpointerdown = e => { if (open) return; small(); Object.assign(stick, { on: true, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); $('view').setPointerCapture(e.pointerId); $('stick').hidden = false; $('stick').style.translate = `${e.clientX}px ${e.clientY}px`; $('stick').firstElementChild.style.translate = '0 0'; };
+$('view').onpointermove = e => { if (!stick.on || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 52); stick.dx = d < 6 ? 0 : dx / d * k; stick.dy = d < 6 ? 0 : dy / d * k; $('stick').firstElementChild.style.translate = `${dx / d * k * 40}px ${dy / d * k * 40}px`; };
+const letGo = () => { stick.on = false; stick.dx = stick.dy = 0; $('stick').hidden = true; };
+$('view').onpointerup = $('view').onpointercancel = letGo;
+function wish() {
+  let x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), z = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
+  if (x || z) { const d = Math.hypot(x, z); return { x: x / d, z: z / d }; }
+  return stick.on ? { x: stick.dx, z: stick.dy } : { x: 0, z: 0 };
+}
+
+/* ---- Every frame ---- */
+let last = 0, tick = 0, slow = 0, wet = false, shake = 0;
+const bulk = () => Math.min(1.7, gained(run) / RULES.ballAt);
+function size() { if (!gl) return; const w = innerWidth, h = innerHeight; gl.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', size);
+
+function frame(now) {
+  if (over) return;
+  const real = (now - last) / 1000, dt = Math.min(.05, Math.max(.001, real)); last = now; tick++;
+  slow += real > .03 && real < .5 ? 1 : slow > 0 ? -.5 : 0; // a struggling phone gets a softer picture instead of a jerky one
+  if (slow > 45 && gl.getPixelRatio() > 1) { gl.setPixelRatio(Math.max(1, gl.getPixelRatio() - .5)); size(); slow = 0; } else if (slow > 90 && gl.shadowMap.enabled) { light.castShadow = false; slow = 0; }
+
+  const rolling = isRolling(run), R = dude.R, reach = Math.min(rolling ? R * .8 : 7, 26);
+  if (!open) {
+    const w = wish(), top = speed(run) * MINUTES * pace(town) * (wet ? .5 : 1), grip = rolling ? 1.5 : 9, ease = 1 - Math.exp(-dt * (w.x || w.z ? grip : rolling ? .9 : 11));
+    vel.x += (w.x * top - vel.x) * ease; vel.z += (w.z * top - vel.z) * ease;
+    let x = pos.x + vel.x * dt, z = pos.z + vel.z * dt;
+    const b = world.bump(x, z, reach, rolling ? R * 1.25 : 0);
+    if (b.nx || b.nz) {
+      const into = vel.x * b.nx + vel.z * b.nz;
+      if (into < 0) { const k = rolling ? 1.45 : 1; vel.x -= into * b.nx * k; vel.z -= into * b.nz * k; if (into < -25) { dude.wobble = .16; shake = Math.min(5, -into * .05); sfx.bonk(); } }
+    }
+    if (b.flattened) { stats.flat += b.flattened; vel.x *= .86; vel.z *= .86; shake = 4; sfx.crush(); burst(b.x, 5, b.z, 12, ['#f4a58a', '#fbe3d4', '#b8483c', '#c9b3e6'], 34); if (stats.flat <= 1 || stats.flat % 10 === 0) toast(stats.flat === 1 ? 'He flattened a building' : `${stats.flat} buildings flattened`); }
+    const went = Math.hypot(b.x - pos.x, b.z - pos.z); stats.meters += went; pos = { x: b.x, z: b.z };
+    run = roam(run, went, dt * MINUTES, town);
+    if (run.clock >= RULES.end) return finish();
+    if (tick % 6 === 0) { wet = world.swimming(pos.x, pos.z); if (went > .3 && (rolling || wet)) burst(pos.x, 1, pos.z, 1, wet ? ['#d8f3ff'] : ['#e8dcc2'], 9); }
+    if (armed) { const s = shops.get(armed); if (Math.hypot(s.x - pos.x, s.z - pos.z) > 26 + R) armed = null; }
+    let close = null, d0 = 15 + R * .6;
+    for (const s of shops.values()) { const d = Math.hypot(s.x - pos.x, s.z - pos.z); if (d < d0 && s.p.id !== armed) { d0 = d; close = s; } }
+    if (close && !armed) enterShop(close);
+  } else { vel.x *= Math.exp(-dt * 10); vel.z *= Math.exp(-dt * 10); }
+
+  stats.cars += world.animate(dt, pos.x, pos.z, rolling ? reach : -9);
+  const goal = bulk(), next = dude.bulk + (goal - dude.bulk) * Math.min(1, dt * 5); dude.shape(Math.abs(goal - next) < .001 ? goal : next);
+  dude.chew(performance.now() < seen ? Math.abs(Math.sin(now / 55)) : 0);
+  dude.root.position.set(pos.x, wet ? -4 : 1, pos.z); dude.move(dt, open ? 0 : vel.x, open ? 0 : vel.z, rolling && !open);
+  drawPuffs(dt);
+
+  const wide = camera.aspect, want = (150 + R * 5.5) * (open ? .5 : 1), far = Math.max(want * (open ? 1.5 : 1.15), want / wide * (wide < 1 ? .92 : .6)) / (2 * Math.tan(21 * Math.PI / 180));
+  // With the menu open, slide him into the part of the screen it leaves free.
+  const seat = open ? innerWidth < 800 ? { x: 0, z: far * .24 } : { x: -far * .24, z: 0 } : { x: vel.x * .35, z: vel.z * .35 };
+  const aim = { x: pos.x + seat.x, z: pos.z + seat.z, far }, k = camera.ready ? 1 - Math.exp(-dt * 4) : 1; camera.at ||= { ...aim }; for (const i in aim) camera.at[i] += (aim[i] - camera.at[i]) * k; camera.ready = true;
+  shake *= Math.exp(-dt * 9); const j = still ? 0 : shake;
+  camera.position.set(camera.at.x + Math.sin(now / 17) * j, camera.at.far * .76, camera.at.z + camera.at.far * .65 + Math.cos(now / 13) * j); camera.lookAt(camera.at.x, dude.mid, camera.at.z);
+  scene.fog.near = camera.at.far + 420; scene.fog.far = camera.at.far + 980;
+  shade.value.set(pos.x, dude.mid, pos.z, R + 9);
+  light.target.position.set(pos.x, 0, pos.z); light.position.set(pos.x - 170, 330, pos.z + 130);
+  const span = Math.min(420, camera.at.far * .9), s = light.shadow.camera; if (Math.abs(s.right - span) > 12) { s.left = s.bottom = -span; s.right = s.top = span; s.near = 20; s.far = 1100; s.updateProjectionMatrix(); }
+  scene.getObjectByName('grass').position.set(pos.x, 0, pos.z);
+  for (const s of shops.values()) if (s.real) {
+    const d = Math.hypot(s.x - pos.x, s.z - pos.z); s.group.visible = d < 1100; if (!s.group.visible) continue;
+    const high = camera.at.far * (s.p.id === open ? .001 : d > 420 ? .055 : .085); s.sign.scale.set(high * s.sign.ratio, high, 1); s.sign.position.y = 15 + high * .5; s.ring.scale.setScalar(1 + Math.sin(now / 260) * .05);
   }
-  el.style.zIndex = 5;
-  map.on('click', () => { if (!busy && selected) nearby(); });
-  map.on('style.load', paint);
-}
-const zoomFor = () => 15.5 - Math.log2(town.radius / 2500);
-const pad = () => innerWidth < 800 ? { top: 110, bottom: innerHeight * .4, left: 0, right: 0 } : { left: 470, top: 0, bottom: 0, right: 0 };
-function paint() {
-  for (const l of map.getStyle().layers) {
-    const s = l['source-layer'] || '', id = l.id, set = (k, v) => map.setPaintProperty(id, k, v);
-    if (s === 'poi' || /shield|arrow|natural_earth|hatching|pattern/.test(id)) map.setLayoutProperty(id, 'visibility', 'none');
-    else if (l.type === 'background') set('background-color', '#d3ebae');
-    else if (l.type === 'fill-extrusion') { set('fill-extrusion-color', '#d6c4ea'); set('fill-extrusion-opacity', .75); }
-    else if (l.type === 'fill') {
-      if (s === 'water') set('fill-color', '#74c4f0');
-      else if (s === 'building') set('fill-color', '#d6c4ea');
-      else if (/park|wood|grass/.test(id)) { set('fill-color', '#a5d472'); set('fill-opacity', .8); }
-      else if (s === 'landuse') set('fill-color', '#dcefbd');
-    } else if (l.type === 'line' && s === 'waterway') set('line-color', '#74c4f0');
-    else if (l.type === 'line' && s === 'transportation') set('line-color', /rail/.test(id) ? '#a999b8' : /casing/.test(id) ? '#b8d08f' : /motorway|trunk/.test(id) ? '#ffd766' : '#ffffff');
-    else if (l.type === 'symbol') { set('text-color', '#4d3560'); set('text-halo-color', '#ffffff'); }
-  }
-}
-function drawGuy(opts) {
-  const bob = guy.getElement().firstChild;
-  bob.style.width = 138 + shownFat * 22 + 'px';
-  bob.innerHTML = dude(shownFat, opts);
-}
-function grow() { // swell to the new size, mouth open while it happens
-  const from = shownFat, to = fatness(run), t0 = performance.now(), el = guy.getElement();
-  if (still) { shownFat = to; return drawGuy(); }
-  el.classList.remove('chomp'); void el.offsetWidth; el.classList.add('chomp');
-  (function tick(t) {
-    const k = Math.min(1, Math.max(0, (t - t0) / 700)), e = 1 - (1 - k) ** 3;
-    shownFat = from + (to - from) * e; drawGuy({ mouth: k < .8 ? 'open' : 'smile' });
-    if (k < 1) requestAnimationFrame(tick);
-  })(t0);
+  gl.render(scene, camera);
+  if (tick % 5 === 0) { hud(); radar(); }
+  if (tick % 12 === 1) tidySigns();
+  if (tick % 60 === 0) world.update(pos.x, pos.z);
+  if (run.mode === 'huge' && isRolling(run) && !rolled && !open) { rolled = true; toast('Too round to walk. He rolls now!'); sfx.roll(); }
+  requestAnimationFrame(frame);
 }
 
-/* ---- Bars and sheets ---- */
+/* ---- The little map ---- */
+let zoomed = false;
+$('radar').onclick = () => { zoomed = !zoomed; $('radar').classList.toggle('big', zoomed); radar(); };
+function small() { if (zoomed) $('radar').onclick(); } // the big map folds away as soon as he moves
+function radar() {
+  const c = $('radar').firstElementChild, w = c.clientWidth * 2; if (!w) return; if (c.width !== w) c.width = c.height = w;
+  const x = c.getContext('2d'), range = zoomed ? 1500 : 520, k = w / 2 / range, at = (a, b) => [w / 2 + (a - pos.x) * k, w / 2 + (b - pos.z) * k];
+  x.fillStyle = '#8fce62'; x.fillRect(0, 0, w, w); x.lineCap = 'round';
+  for (const t of world.tiles.values()) {
+    x.fillStyle = '#3fa9e0'; for (const q of t.water || []) { x.beginPath(); q[0].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...at(...p))); x.fill(); }
+    x.strokeStyle = '#fff'; x.beginPath(); x.lineWidth = zoomed ? 3 : 5;
+    for (const { l } of t.roads) l.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...at(...p))); x.stroke();
+  }
+  const far = [...shops.values()].map(s => ({ s, d: Math.hypot(s.x - pos.x, s.z - pos.z) })).sort((a, b) => b.d - a.d), edge = w / 2 - 12;
+  far.forEach(({ s, d }, i) => {
+    let [a, b] = at(s.x, s.z); const out = Math.max(Math.abs(a - w / 2), Math.abs(b - w / 2)) / edge; if (out > 1) { if (far.length - i > 8) return; a = w / 2 + (a - w / 2) / out; b = w / 2 + (b - w / 2) / out; } // the closest few cling to the edge
+    x.fillStyle = s.p.deal ? '#ffc21a' : kind(s.p)[0]; x.strokeStyle = s.p.deal ? '#2b1238' : '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(a, b, out > 1 ? 6 : 9, 0, 7); x.fill(); x.stroke();
+  });
+  x.fillStyle = '#2b1238'; x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.arc(w / 2, w / 2, 11, 0, 7); x.fill(); x.stroke();
+}
+
+/* ---- Bars, messages, menus ---- */
+const bar = (id, k, text) => { const b = $(id); b.firstElementChild.style.transform = `scaleX(${Math.min(1, k)})`; b.setAttribute('aria-valuenow', Math.round(Math.min(1, k) * 100)); if (b.lastElementChild.textContent !== text) b.lastElementChild.textContent = text; };
 function hud() {
   $('money').textContent = usd(run.money); $('clock').textContent = time(run.clock);
-  if (run.mode === 'huge') { $('cal').textContent = num(gained(run)); $('calNote').textContent = isRolling(run) ? 'calories, rolling' : 'calories gained'; }
-  else { $('cal').textContent = `${num(run.eaten)} / ${num(run.protein)}g`; $('calNote').textContent = 'need 2,000 / 100g'; }
-  const full = Math.min(1, run.stomach / capacity(run));
-  $('belly').firstElementChild.style.transform = `scaleX(${full})`;
-  $('belly').lastElementChild.textContent = full < .02 ? 'Stomach empty' : `Stomach ${Math.round(full * 100)}% full`;
-  $('belly').setAttribute('aria-valuenow', Math.round(full * 100));
+  const full = run.stomach / capacity(run); bar('belly', full, full < .02 ? 'Stomach empty' : full > .85 ? 'Stomach stuffed' : 'Stomach');
+  if (run.mode === 'deal') { bar('food', run.eaten / MODES.deal.cal, 'Food'); bar('protein', run.protein / MODES.deal.protein, 'Protein'); }
 }
-function select(p) {
-  if (selected) pins.get(selected.id)?.classList.remove('on');
-  selected = p;
-  if (p) pins.get(p.id)?.classList.add('on');
-}
-const sheet = html => { $('sheet').innerHTML = html; $('sheet').scrollTop = 0; };
+let toastT; function toast(t, ms = 2200) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, ms); }
 
-function nearby() {
-  select(null);
-  const list = town.places.filter(p => p.id !== run.place).map(p => ({ p, t: trip(run, p, town) })).sort((a, b) => a.t.minutes - b.t.minutes);
-  const deals = list.filter(x => x.p.deal).slice(0, 6), rest = list.filter(x => !x.p.deal && !x.p.guessed).slice(0, 8), other = list.filter(x => !x.p.deal && x.p.guessed).slice(0, 6);
-  sheet(`<h2>Where to?</h2><p class="note">Tap a pin, or pick from here. Repeats of the same food count for less each time.</p>
-    <ul>${[...deals, ...rest, ...other].map(({ p, t }) => `<li><button class="near" data-go="${esc(p.id)}"><i style="--c:${kind(p)[0]}">${kind(p)[1]}</i><div><b>${esc(p.name)}</b><span class="note">${mins(t.minutes)} away${p.deal ? '. ' + esc(p.deal.text) : ''}</span></div></button></li>`).join('')}</ul>
-    <div class="row"><button class="quiet" data-do="finish">Finish the day</button><button class="quiet" data-do="quit">Change town</button></div>`);
-}
-
-function show(p) {
-  if (selected !== p) { select(p); map.easeTo({ center: [p.lon, p.lat], padding: pad(), duration: still ? 0 : 500 }); }
-  const here = run.place === p.id, t = trip(run, p, town), late = run.clock + t.minutes > RULES.end, items = menuOf(p.menu).items;
-  // Prices are shown for when he would get there, so a timed deal is never promised too early or too late.
-  const then = here ? run : travel(run, p, town) || run;
-  sheet(`<div class="head"><div><h2>${esc(p.name)}</h2><p class="note">${here ? 'He is here' : `${miles(t.meters)}, ${mins(t.minutes)}, burns ${t.burn} calories`}${p.guessed ? '. Guessed menu' : ''}</p></div><button class="x" data-do="close" aria-label="Back to the list">${X}</button></div>
+function enterShop(s) { armed = open = s.p.id; run = enter(run, s.p); letGo(); keys.clear(); sfx.door(); $('toast').hidden = true; menu(s.p); }
+function leaveShop() { open = null; $('sheet').hidden = true; }
+function menu(p, word = '') {
+  const items = menuOf(p.menu).items;
+  $('sheet').hidden = false;
+  $('sheet').innerHTML = `<div class="head"><div><h2>${esc(p.name)}</h2><p class="note" role="status">${word || (p.guessed ? 'No menu on file, so this is a guess' : 'What looks filling?')}</p></div><button class="x" data-do="close" aria-label="Leave">${X}</button></div>
     ${p.deal ? `<p class="dealline">${esc(p.deal.text)}</p>` : ''}
-    ${here ? '' : `<button class="go" data-do="travel" ${late ? 'disabled' : ''}>${late ? 'Too far to make it by 8pm' : isRolling(run) ? 'Roll there' : 'Walk there'}</button>`}
-    <ul>${items.map((it, i) => {
-      const q = quote(then, p, it, town);
-      const why = q.reason === 'time' ? 'No time left' : q.wait ? `Digests ${mins(q.wait)} first` : q.count ? `Had ${q.count} already, worth less` : '';
-      return `<li><div><b>${esc(it.name)}</b><span class="note">${num(q.cal)} cal, ${q.protein}g protein${why ? '. ' + why : ''}</span></div>
-        ${here ? `<button class="eat${q.deal ? ' sale' : ''}" data-eat="${i}" ${q.reason ? 'disabled' : ''} aria-label="Eat ${esc(it.name)} for ${usd(q.price)}">Eat ${usd(q.price)}</button>` : `<b>${usd(q.price)}</b>`}</li>`;
-    }).join('')}</ul>
-    <div class="row">${run.counts['here ' + p.id] ? '' : `<button class="quiet" data-do="checkin">I'm really here: ${run.mode === 'deal' ? '$2 off' : 'get $2'}</button>`}<button class="quiet" data-do="finish">Finish the day</button></div>`);
+    <div class="menu">${items.map((it, i) => `<button class="dish" data-eat="${i}">${esc(it.name)}${run.counts[it.name] ? `<span>${run.counts[it.name] > 1 ? `Had ${run.counts[it.name]}, getting bored of it` : 'Had one'}</span>` : ''}</button>`).join('')}</div>
+    <div class="row"><button class="go" data-do="close">Leave</button>${run.counts['here ' + p.id] ? '' : `<button class="quiet" data-do="checkin">I'm really here</button>`}</div>`;
 }
-
+const NO = { money: 'Card declined. That costs more than he has.', full: 'No room. Move around for a while to digest.', time: 'The kitchen is closing.' };
 $('sheet').onclick = async e => {
-  const b = e.target.closest('button'); if (!b || busy || b.disabled) return;
-  if (b.dataset.go) return show(town.places.find(p => p.id === b.dataset.go));
-  if (b.dataset.eat) return bite(menuOf(selected.menu).items[b.dataset.eat]);
-  const act = b.dataset.do;
-  if (act === 'close') nearby();
-  if (act === 'finish') finish();
-  if (act === 'quit') leave();
-  if (act === 'travel') go(selected);
-  if (act === 'checkin') {
-    const p = selected, label = b.textContent; b.disabled = true; b.textContent = 'Checking...';
+  const b = e.target.closest('button'); if (!b || b.disabled || !open) return;
+  const p = shops.get(open).p;
+  if (b.dataset.do === 'close') return leaveShop();
+  if (b.dataset.eat) {
+    const item = menuOf(p.menu).items[b.dataset.eat], top = $('sheet').scrollTop, r = order(run, p, item, town);
+    if (r.no) { sfx.no(); menu(p, NO[r.no]); }
+    else {
+      run = r.run; seen = performance.now() + 900; dude.wobble = .13; sfx.chomp(); burst(pos.x, dude.mid + dude.H, pos.z, 9, ['#ffc21a', '#c2560c', '#fff4e2', '#d42a26'], 20); hud();
+      menu(p, `He ate the ${esc(item.name)}`);
+      if (madeIt(run)) { for (const x of $('sheet').querySelectorAll('button')) x.disabled = true; const mine = stage; setTimeout(() => mine === stage && finish(), 1400); }
+    }
+    $('sheet').scrollTop = top; $('sheet').querySelector(`[data-eat="${b.dataset.eat}"]`)?.focus({ preventScroll: true });
+  }
+  if (b.dataset.do === 'checkin') {
+    b.disabled = true; b.textContent = 'Checking...'; let word = 'Could not get your location.';
     try {
-      const c = await locate({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-      const away = metersBetween({ lat: c.latitude, lon: c.longitude }, p);
-      if (away <= 120 + Math.min(80, c.accuracy)) { run = checkIn(run, p); hud(); if (selected === p) show(p); return; }
-      b.textContent = `You are ${miles(away)} away`;
-    } catch { b.textContent = 'Could not get your location'; }
-    setTimeout(() => { b.disabled = false; b.textContent = label; }, 2500);
+      const c = await locate({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }), away = metersBetween({ lat: c.latitude, lon: c.longitude }, p);
+      if (away <= 120 + Math.min(80, c.accuracy)) { run = checkIn(run, p); word = run.mode === 'deal' ? 'You really came! $2 off your bill.' : 'You really came! Here is $2.'; hud(); }
+      else word = `You are ${miles(away)} away from the real one.`;
+    } catch {}
+    if (open === p.id) menu(p, word);
   }
 };
+$('done').onclick = () => run && !over && finish();
 
-function bite(item) {
-  const before = run, wasRolling = isRolling(run), next = eat(run, selected, item, town);
-  if (!next) return;
-  run = next; const plus = document.createElement('div');
-  plus.className = 'plus'; plus.textContent = !wasRolling && isRolling(run) ? 'He rolls now!' : `+${num(run.eaten - before.eaten)}`;
-  guy.getElement().append(plus); setTimeout(() => plus.remove(), 1300);
-  map.easeTo({ center: guy.getLngLat(), padding: pad(), duration: still ? 0 : 400 });
-  grow(); hud();
-  const top = $('sheet').scrollTop; show(selected); $('sheet').scrollTop = top;
-  if (madeIt(run)) { busy = true; setTimeout(finish, still ? 0 : 1300); }
-}
-
-async function streets(a, b) { // the real streets, only for looks; a straight line will do if the service is slow
-  try {
-    const r = await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(2500) });
-    const c = (await r.json()).routes[0].geometry.coordinates;
-    if (c.length > 1) return [[a.lon, a.lat], ...c, [b.lon, b.lat]];
-  } catch {}
-  return [[a.lon, a.lat], [b.lon, b.lat]];
-}
-async function go(p) {
-  const next = travel(run, p, town); if (!next) return;
-  busy = true; const from = run, rolling = isRolling(run), el = guy.getElement(), t = trip(run, p, town), current = map;
-  sheet(`<h2>${rolling ? 'Rolling' : 'Walking'} to ${esc(p.name)}</h2><p class="note">${mins(t.minutes)}, burning ${t.burn} calories</p>`);
-  const path = await streets(from, p), at = [0];
-  if (map !== current) return;
-  const ll = ([lon, lat]) => ({ lon, lat });
-  for (let i = 1; i < path.length; i++) at.push(at[i - 1] + metersBetween(ll(path[i - 1]), ll(path[i])));
-  const total = at.at(-1), ms = still ? 0 : Math.min(5200, 1600 + t.minutes * 70), start = performance.now();
-  if (!rolling) el.classList.add('walk');
-  await new Promise(done => {
-    let i = 1;
-    (function frame(now) {
-      if (map !== current) return done();
-      const k = ms ? Math.min(1, Math.max(0, (now - start) / ms)) : 1, d = total * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2);
-      while (i < path.length - 1 && at[i] < d) i++;
-      const u = Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1] || 1)), A = path[i - 1], B = path[i], pos = [A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u];
-      guy.setLngLat(pos); map.jumpTo({ center: pos, padding: pad() });
-      if (rolling) drawGuy({ turn: (p.lon >= from.lon ? 1 : -1) * 360 * Math.max(2, Math.round(ms / 900)) * d / (total || 1) });
-      $('clock').textContent = time(from.clock + Math.round(t.minutes * k));
-      k < 1 ? requestAnimationFrame(frame) : done();
-    })(start);
-  });
-  if (map !== current) return;
-  el.classList.remove('walk'); guy.setLngLat([p.lon, p.lat]);
-  run = next; busy = false; shownFat = fatness(run); drawGuy(); hud(); show(p);
-}
-
-/* ---- The end ---- */
-function leave() { $('hud').hidden = $('sheet').hidden = $('result').hidden = true; $('start').hidden = false; }
-const meals = s => history(s).filter(e => e.type === 'eat');
-const list = s => meals(s).map(e => `<li><span>${esc(e.item)}<br><small>${esc(e.place)}${e.deal ? ', deal' : ''}</small></span><span>${num(e.cal)} cal</span><span>${usd(e.price)}</span></li>`).join('') || '<li>Nothing at all</li>';
-
+/* ---- The end, where the secrets come out ---- */
+const list = s => history(s).filter(e => e.type === 'eat').map(e => `<li><span>${esc(e.item)}<br><small>${esc(e.place)}${e.deal ? ', deal' : ''}</small></span><span>${num(e.cal)} cal</span><span>${usd(e.price)}</span></li>`).join('') || '<li>Nothing at all</li>';
 async function finish() {
-  busy = true;
-  const r = $('result'), ended = run; $('sheet').hidden = $('hud').hidden = true; r.hidden = false; r.scrollTop = 0;
+  over = true; open = null; letGo(); keys.clear();
+  const r = $('result'), ended = run, mine = stage; for (const id of ['sheet', 'hud', 'tools', 'toast']) $(id).hidden = true; r.hidden = false; r.scrollTop = 0;
   const won = madeIt(ended), title = ended.mode === 'huge' ? `${num(gained(ended))} calories` : won ? `Fed for ${usd(ended.spent)}` : 'Still hungry';
-  const page = (verdict, robot = '') => r.innerHTML = `<div><div class="big">${dude(fatness(ended))}</div><h2>${title}</h2><p class="verdict">${verdict}</p>
+  const extra = [`Travelled ${miles(stats.meters)}, burning ${num(ended.burned)} calories`, stats.flat && `flattened ${stats.flat} building${stats.flat > 1 ? 's' : ''}`, stats.cars && `ran over ${stats.cars} car${stats.cars > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+  r.innerHTML = `<div><div class="big"></div><h2>${title}</h2><p class="verdict">Checking against the best run the robot found...</p>
     <button class="go" data-r="again">Try again</button><div class="row"><button class="quiet" data-r="share">Share</button><button class="quiet" data-r="town">Change game or town</button></div>
-    <h3>What he ate</h3><ol>${list(ended)}</ol>${robot}</div>`;
-  page('Checking against the best run the robot found...');
-  let verdict, bot, share = title;
+    <h3>What it all really was</h3><ol>${list(ended)}</ol><p class="note">${extra}.</p><div class="robot"></div></div>`;
+  pose(r.querySelector('.big'), Math.min(1.7, gained(ended) / RULES.ballAt), false);
+  let share = title;
+  r.onclick = async e => {
+    const b = e.target.closest('button'), act = b?.dataset.r;
+    if (act === 'again') { b.disabled = true; b.textContent = 'Setting up...'; play(ended.mode); }
+    if (act === 'town') { stage++; r.hidden = true; $('start').hidden = false; $('view').hidden = true; pose($('toy'), .35, true); }
+    if (act === 'share') {
+      const text = `Roly Poly: ${share}.`, url = location.origin + location.pathname;
+      try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); b.textContent = 'Copied'; } } catch {}
+    }
+  };
+  let verdict, bot;
   try {
     bot = await bestP;
     if (ended.mode === 'deal' && !madeIt(bot)) verdict = won ? 'The robot could not do it at all here. You win.' : 'The robot could not do it here either.';
     else {
-      const pc = percent(ended, bot), key = `best:${ended.mode}:${town.at.lat},${town.at.lon}:${today()}`;
+      const pc = percent(ended, bot), key = `best2:${ended.mode}:${town.at.lat},${town.at.lon}:${today()}`;
       let old = 0; try { old = +localStorage.getItem(key) || 0; if (pc > old) localStorage.setItem(key, pc); } catch {}
       verdict = ended.mode === 'deal' && !won ? `He needed 2,000 calories and 100g of protein, and got ${num(ended.eaten)} and ${num(ended.protein)}g.`
         : pc > 100 ? `${pc}% of the robot's best run. You beat it.` : `${pc}% of the best run the robot could find here today.`;
@@ -288,18 +360,10 @@ async function finish() {
       if (pc) share = `${title}, ${pc}% of perfect`;
     }
   } catch { verdict = 'The robot is not answering, so there is nothing to compare with this time.'; }
-  if (run !== ended || r.hidden) return;
-  page(verdict, bot ? `<details><summary><b>Show the robot's run</b> (spoils today's best deals)</summary><p class="note">${ended.mode === 'huge' ? num(gained(bot)) + ' calories for ' + usd(bot.spent) : usd(bot.spent)}</p><ol>${list(bot)}</ol></details>` : '');
-  r.onclick = async e => {
-    const b = e.target.closest('button'), act = b?.dataset.r;
-    if (act === 'again') play(ended.mode);
-    if (act === 'town') leave();
-    if (act === 'share') {
-      const text = `Roly Poly: ${share}. ${ended.mode === 'huge' ? 'On $20.' : ''}`.trim(), url = location.origin + location.pathname;
-      try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); b.textContent = 'Copied'; } } catch {}
-    }
-  };
+  if (mine !== stage) return;
+  r.querySelector('.verdict').textContent = verdict;
+  if (bot) r.querySelector('.robot').innerHTML = `<details><summary><b>Show the robot's run</b> (spoils today's answers)</summary><p class="note">${ended.mode === 'huge' ? num(gained(bot)) + ' calories for ' + usd(bot.spent) : usd(bot.spent)}</p><ol>${list(bot)}</ol></details>`;
 }
 
-const at = new URLSearchParams(location.search).get('at')?.split(',').map(Number); // ?at=39.768,-86.158 fills in a spot, for testing
-if (at?.length === 2 && at.every(Number.isFinite)) $('here').onclick = () => { lock(true); begin(...at); };
+if (params.has('debug')) window.roly = { get run() { return run; }, get pos() { return pos; }, get town() { return town; }, get best() { return best; }, get open() { return open; }, get fps() { return tick; }, shops, info: () => gl.info.render,
+  go(id) { const s = shops.get(id); if (open) leaveShop(); pos = { x: s.x, z: s.z }; vel = { x: 0, z: 0 }; armed = null; }, feed(n) { run = { ...run, eaten: run.eaten + n }; }, digest(clock) { run = { ...run, stomach: 0, clock }; } };
