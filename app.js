@@ -121,6 +121,8 @@ function burst(x, y, z, n, colors, force = 26, big = 1, spread = 0) {
 const V3 = new THREE.Vector3();
 function tidySigns() {
   const taken = [], W = innerWidth, H = innerHeight, fits = r => !taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1]);
+  // He comes first: no sign may cover him or his arrow.
+  V3.set(pos.x, dude.mid + hop, pos.z).project(camera); const hx = (V3.x + 1) / 2 * W, hy = (1 - V3.y) / 2 * H; V3.set(pos.x + dude.R * 1.3, dude.mid + hop, pos.z).project(camera); const hr = Math.max(14, (V3.x + 1) / 2 * W - hx); taken.push([hx - hr, hy - hr - (arrow.visible ? H * .06 : 0), hx + hr, hy + hr]);
   for (const { s } of [...shops.values()].filter(s => s.real && s.group.visible).map(s => ({ s, d: Math.hypot(s.x - pos.x, s.z - pos.z) })).sort((a, b) => a.d - b.d)) {
     const at = y => { V3.set(s.x, y, s.z).project(camera); return [(V3.x + 1) / 2 * W, (1 - V3.y) / 2 * H]; };
     const [x, mid] = at(s.sign.position.y), high = Math.abs(at(s.sign.position.y + s.sign.scale.y / 2)[1] - mid) * 2.2, box = (w, top, bottom) => [x - w / 2 - 2, mid + high * top, x + w / 2 + 2, mid + high * bottom];
