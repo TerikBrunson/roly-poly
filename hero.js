@@ -7,7 +7,7 @@ const ink = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 const ball = new THREE.SphereGeometry(1, 40, 28), up = new THREE.Vector3(0, 1, 0);
 const mesh = (geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; return m; };
 
-export const radius = bulk => 6.5 + bulk * 17;
+export const radius = bulk => 8.5 + bulk * 16;
 
 export class Hero {
   constructor() {
@@ -27,7 +27,7 @@ export class Hero {
     const limb = (color, thick, end, endMat, ex, ez) => { const g = new THREE.Group(), stick = mesh(new THREE.CapsuleGeometry(thick, 1, 6, 12), toon(color)); g.stick = stick; g.end = mesh(ball, endMat, 0, 0, 0, end, end * .8, end * ez); g.ex = ex; g.add(stick, g.end); return g; };
     this.arms = [-1, 1].map(() => limb(SKIN, 1.6, 2.1, skin, 0, 1)); this.legs = [-1, 1].map(() => limb(BLUE, 1.9, 2.3, toon(INK), 1, 1.5));
     this.tilt.add(this.body, this.line, this.head, ...this.arms, ...this.legs);
-    this.bulk = -1; this.facing = 0; this.phase = 0; this.wobble = 0; this.shape(0);
+    this.bulk = -1; this.facing = 0; this.phase = 0; this.wobble = 0; this.tuck = 0; this.shape(0);
   }
   paint(b) { // shirt rides up as he grows
     const x = this.canvas.getContext('2d'), hem = 256 * Math.max(.36, .66 - .27 * b), belt = 256 * Math.min(.7, .67 + .04 * b);
@@ -39,9 +39,9 @@ export class Hero {
   }
   shape(b) {
     if (Math.abs(b - this.bulk) < .0005) return;
-    this.bulk = b; const f = Math.min(1, b), R = this.R = radius(b), H = this.H = R * (1.3 - .3 * f), leg = this.leg = 8 - 5 * f;
+    this.bulk = b; const f = Math.min(1, b), R = this.R = radius(b), H = this.H = R * (1.12 - .12 * f), leg = this.leg = 8 - 4 * f;
     this.mid = leg + H; this.body.scale.set(R, H, R * (.86 + .14 * f)); this.line.scale.set(R + .4, H + .4, R * (.86 + .14 * f) + .4);
-    const big = 1 + b * .35; this.head.scale.setScalar(big); this.head.position.set(0, H + 3.4 * big - f * 3.6, f * 1.5);
+    const big = 1 + b * .35; this.head.scale.setScalar(big); this.headY = H + 3.4 * big - f * 3.6; this.head.position.set(0, this.headY, f * 1.5);
     for (const c of this.cheeks) c.scale.setScalar(.4 + f * 1.3);
     this.arms.forEach((g, i) => { const s = i ? 1 : -1, len = 9 + b * 3; g.position.set(s * R * (.8 + .1 * f), H * .42, 0); g.rest = s * (.5 + f * .9); g.stick.scale.set(1 + b * .5, len / 4.2, 1 + b * .5); g.stick.position.y = -len / 2; g.end.position.y = -len; });
     this.legs.forEach((g, i) => { const s = i ? 1 : -1, len = leg + H * .3; g.position.set(s * R * .42, -H * .7, 0); g.stick.scale.set(1 + b * .6, len / 4.8, 1 + b * .6); g.stick.position.y = -len / 2; g.end.position.set(0, -len + .6, 1); g.end.scale.setScalar(2.3 + b); });
@@ -52,16 +52,14 @@ export class Hero {
     const v = Math.hypot(vx, vz), q = this.tilt.quaternion;
     this.wobble *= Math.exp(-dt * 5); this.phase += dt * Math.min(17, 5 + v * .16);
     const bounce = Math.sin(this.phase * 1.6) * this.wobble, s = this.root.scale; s.set(1 - bounce * .5, 1 + bounce, 1 - bounce * .5);
-    const swing = !rolling && v > 2 ? Math.sin(this.phase) * Math.min(1, v / 25) : 0;
-    this.legs.forEach((g, i) => g.rotation.x = swing * (i ? .95 : -.95)); this.arms.forEach((g, i) => { g.rotation.set(swing * (i ? -.9 : .9), 0, g.rest); });
+    // Rolling, he tucks his head, arms and legs in; when he stops he pops back up onto his feet.
+    this.tuck += ((rolling ? 1 : 0) - this.tuck) * Math.min(1, dt * 9); const t = this.tuck;
+    this.head.position.y = this.headY - 3.2 * t; this.legs.forEach(g => { g.rotation.x = 0; g.scale.setScalar(1 - .6 * t); });
+    this.arms.forEach((g, i) => { g.rotation.set(0, 0, g.rest + Math.sin(this.phase * .5) * .06 * (i ? 1 : -1)); g.scale.setScalar(1 - .35 * t); });
     if (rolling) {
-      if (v > .5) q.premultiply(TURN.setFromAxisAngle(AXIS.set(vz / v, 0, -vx / v), v * dt / this.mid));
-      this.tilt.position.y = this.H; // a ball has no use for legs
-    } else {
-      if (v > 2) { let d = Math.atan2(vx, vz) - this.facing; d = Math.atan2(Math.sin(d), Math.cos(d)); this.facing += d * Math.min(1, dt * 12); }
-      q.slerp(TURN.setFromAxisAngle(up, this.facing), Math.min(1, dt * 9));
-      this.tilt.position.y = this.mid + Math.abs(swing) * 1.6;
-    }
+      if (v > .5) { q.premultiply(TURN.setFromAxisAngle(AXIS.set(vz / v, 0, -vx / v), v * dt / this.H)); this.facing = Math.atan2(vx, vz); }
+    } else q.slerp(TURN.setFromAxisAngle(up, this.facing), Math.min(1, dt * 9));
+    this.tilt.position.y = this.mid + (this.H - this.mid) * t;
   }
   chew(open) { this.mouth.scale.y = .5 + open * 1.5; }
 }

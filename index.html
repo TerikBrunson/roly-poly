@@ -17,7 +17,7 @@
 
 <header id="hud" hidden>
   <div class="stat"><b id="money"></b><span>to spend</span></div>
-  <div class="stat"><b id="clock"></b><span>home by 8pm</span></div>
+  <div class="stat"><b id="clock"></b><span id="until"></span></div>
   <div class="belly" role="meter" aria-label="Stomach" aria-valuemin="0" aria-valuemax="100" id="belly"><i></i><span></span></div>
   <div id="goals" hidden>
     <div class="belly" role="meter" aria-label="Food goal" aria-valuemin="0" aria-valuemax="100" id="food"><i></i><span></span></div>
@@ -26,10 +26,13 @@
 </header>
 <div id="tools" hidden>
   <button id="radar" aria-label="Map. Tap to make it bigger or smaller"><canvas></canvas></button>
+  <div class="pair"><button id="out" aria-label="Zoom out"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button id="in" aria-label="Zoom in"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button></div>
   <button id="mute"></button>
-  <button id="done">Finish</button>
+  <button id="done">End day</button>
   <p>&copy; OpenStreetMap, OpenMapTiles, OpenFreeMap</p>
 </div>
+<button id="stop" class="go" hidden></button>
+<div id="night"></div>
 <p id="toast" role="status" hidden></p>
 
 <section id="sheet" hidden></section>
@@ -38,14 +41,12 @@
   <h1>Roly Poly</h1>
   <button id="toy" aria-label="Feed him a snack"></button>
   <div id="setup">
-    <p class="lead">One little dude. Your real town. How big can he get before 8pm?</p>
-    <fieldset class="modes"><legend>Pick a game</legend>
-      <label><input type="radio" name="mode" value="huge" checked><b>Get huge</b><span>$20. Nothing on the menu shows a price or a calorie. Work it out.</span></label>
-      <label><input type="radio" name="mode" value="deal"><b>Best deal</b><span>Eat a full day's food and protein for the least money.</span></label>
-    </fieldset>
+    <p class="lead">Roll around your real town, crush it, and work out what to eat. Nobody will tell you what it costs.</p>
+    <p id="today"></p>
     <button class="go" id="here">Start where I am</button>
     <form id="cityForm"><input id="city" type="search" placeholder="Or type any city" aria-label="City" autocomplete="off" enterkeyhint="go"><button>Go</button></form>
     <p id="status" role="status"></p>
+    <button id="again" hidden></button>
     <p class="small">Your location is rounded to about a block, then sent to OpenStreetMap services to find restaurants and draw the map. Prices, calories and deals are rough game numbers, not real offers. Not connected with any restaurant.</p>
   </div>
 </main>

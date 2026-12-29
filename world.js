@@ -57,8 +57,8 @@ function ribbon(m, line, half, y, color, round = true) {
 }
 const area = r => { let s = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return s / 2; };
 
-function building(m, rings, h, seed) {
-  const k = Math.floor(rand(seed) * WALLS.length), size = Math.abs(area(rings[0]));
+function building(m, rings, h, seed, paint) {
+  const k = Math.floor(rand(seed) * WALLS.length), wall = paint ? col(paint) : WALLS[k], size = Math.abs(area(rings[0]));
   rings.forEach((r, hole) => {
     const sign = Math.sign(area(r)) * (hole ? -1 : 1);
     let run = 0;
@@ -66,8 +66,8 @@ function building(m, rings, h, seed) {
       const p = r[i], q = r[(i + 1) % r.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < .05) continue;
       const nx = (q[1] - p[1]) / len * sign, nz = -(q[0] - p[0]) / len * sign, u0 = run, u1 = run += len;
       const A = [p[0], 0, p[1]], B = [q[0], 0, q[1]], D = [q[0], h, q[1]], E = [p[0], h, p[1]], wA = [u0, 0], wB = [u1, 0], wD = [u1, h], wE = [u0, h];
-      if (sign > 0) { m.tri(A, D, B, nx, 0, nz, WALLS[k], wA, wD, wB); m.tri(A, E, D, nx, 0, nz, WALLS[k], wA, wE, wD); }
-      else { m.tri(A, B, D, nx, 0, nz, WALLS[k], wA, wB, wD); m.tri(A, D, E, nx, 0, nz, WALLS[k], wA, wD, wE); }
+      if (sign > 0) { m.tri(A, D, B, nx, 0, nz, wall, wA, wD, wB); m.tri(A, E, D, nx, 0, nz, wall, wA, wE, wD); }
+      else { m.tri(A, B, D, nx, 0, nz, wall, wA, wB, wD); m.tri(A, D, E, nx, 0, nz, wall, wA, wD, wE); }
     }
   });
   const r = rings[0];
@@ -155,8 +155,8 @@ function nameMaterial(text) {
 }
 
 export class World {
-  constructor(scene, at, places, onDoor) {
-    Object.assign(this, { scene, places, onDoor, tiles: new Map(), falling: [], X0: mercX(at.lon), Y0: mercY(at.lat), S: 40075016.7 * Math.cos(at.lat * Math.PI / 180) / N });
+  constructor(scene, at, places, onDoor, colorOf) {
+    Object.assign(this, { scene, places, onDoor, colorOf, tiles: new Map(), falling: [], X0: mercX(at.lon), Y0: mercY(at.lat), S: 40075016.7 * Math.cos(at.lat * Math.PI / 180) / N });
     this.template = fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]);
     this.template.catch(() => {});
   }
@@ -217,6 +217,7 @@ export class World {
     await nap();
 
     // Buildings go in sixteen blocks so the ones off screen cost nothing.
+    const spots = this.places.map(p => ({ p, ...this.toXZ(p) })).filter(s => s.x > t.x0 - 50 && s.z > t.z0 - 50 && s.x < t.x0 + S + 50 && s.z < t.z0 + S + 50);
     const blocks = new Map(); let seed = t.i * 7 + t.j * 13;
     each('building', (p, f) => {
       if (p.hide_3d) return;
@@ -225,8 +226,10 @@ export class World {
         const [x, z] = q[0][0]; if (x < t.x0 || z < t.z0 || x >= t.x0 + S || z >= t.z0 + S || Math.abs(area(q[0])) < 25) continue;
         const id = `${Math.floor((x - t.x0) / S * 4)},${Math.floor((z - t.z0) / S * 4)}`;
         if (!blocks.has(id)) blocks.set(id, { m: new Mesher(), list: [] });
-        const b = blocks.get(id), s = { ring: q[0], h, from: b.m.count, squash: 1 };
-        building(b.m, q, h, ++seed); s.to = b.m.count; b.list.push(s);
+        // A restaurant's own building is painted its colour and cannot be knocked down. One shop inside a huge block does not save the block.
+        const own = Math.abs(area(q[0])) < 1500 && spots.find(s => inside(q[0], s.x, s.z));
+        const b = blocks.get(id), s = { ring: q[0], h, from: b.m.count, size: Math.sqrt(Math.abs(area(q[0]))), keep: !!own, color: WALLS[Math.floor(rand(seed + 1) * WALLS.length)] };
+        building(b.m, q, h, ++seed, own && this.colorOf(own.p)); s.to = b.m.count; b.list.push(s);
         let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [a, c] of q[0]) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
         for (let a = Math.floor(x0 / CELL); a <= x1 / CELL; a++) for (let c = Math.floor(z0 / CELL); c <= z1 / CELL; c++) { const key = `${a},${c}`; t.solids.has(key) ? t.solids.get(key).push(s) : t.solids.set(key, [s]); }
       }
@@ -313,21 +316,32 @@ export class World {
       s.down = true; TMP.position.set(s.x, .5, s.z); TMP.rotation.set(0, 0, 0); TMP.scale.set(s.s * 1.3, .12, s.s * 1.3); TMP.updateMatrix();
       s.m.setMatrixAt(s.i, TMP.matrix); s.m.instanceMatrix.needsUpdate = true;
     }
-    this.falling = this.falling.filter(s => { // squash the building's own corner points
-      const was = s.squash; s.squash = Math.max(.05, was - dt * 4); const k = s.squash / was, pos = s.mesh.geometry.attributes.position;
-      for (let i = s.from; i < s.to; i++) pos.array[i * 3 + 1] *= k;
-      pos.addUpdateRange(s.from * 3, (s.to - s.from) * 3); pos.needsUpdate = true;
-      return s.squash > .05;
-    });
+    this.falling = this.falling.filter(s => this.crumble(s, dt));
     return hit;
   }
-  /** Bumps a circle against buildings. Anything no taller than `crush` is flattened instead of stopping him. */
-  bump(x, z, r, crush) {
-    const out = { x, z, nx: 0, nz: 0, flattened: 0 };
+  /** Walls drop at different speeds, lean and scatter, and end as a low heap of rubble. */
+  crumble(s, dt) {
+    const g = s.mesh.geometry, pos = g.attributes.position, from = s.from * 3, n = (s.to - s.from) * 3;
+    if (!s.was) {
+      s.was = pos.array.slice(from, from + n); s.t = 0; const c = g.attributes.color, w = g.attributes.win;
+      for (let i = s.from; i < s.to; i++) { const k = .62 + rand(i, 3) * .3; for (let j = 0; j < 3; j++) c.array[i * 3 + j] = c.array[i * 3 + j] * .45 + k * [.5, .47, .44][j]; w.array[i * 2] = -1; }
+      c.addUpdateRange(from, n); c.needsUpdate = true; w.addUpdateRange(s.from * 2, n / 3 * 2); w.needsUpdate = true;
+    }
+    s.t += dt; let busy = false;
+    for (let i = 0; i < n; i += 3) {
+      const x = s.was[i], y = s.was[i + 1], z = s.was[i + 2], a = rand(x, z + y), b = rand(z, x + y), k = Math.min(1, Math.max(0, s.t - a * .22) / (.4 + b * .35)); if (k < 1) busy = true;
+      const e = k * k, spread = Math.min(9, 2 + s.size * .12) * e, heap = 1.2 + a * Math.min(6, 1.5 + s.size * .06);
+      pos.array[from + i] = x + (a - .5) * 2 * spread; pos.array[from + i + 1] = y < .1 ? .1 : y + (Math.min(y, heap) - y) * e; pos.array[from + i + 2] = z + (b - .5) * 2 * spread;
+    }
+    pos.addUpdateRange(from, n); pos.needsUpdate = true; if (!busy) s.was = null; return busy;
+  }
+  /** Goes straight through ordinary buildings, bringing them down. Restaurants stay up, and he slides round them. */
+  bump(x, z, r) {
+    const out = { x, z, nx: 0, nz: 0, crushed: [] };
     for (const s of this.near('solids', x, z, r)) {
       if (s.down) continue;
       const p = pushOut(s.ring, out.x, out.z, r); if (!p) continue;
-      if (s.h <= crush) { s.down = true; this.falling.push(s); out.flattened++; } else Object.assign(out, p);
+      if (s.keep) Object.assign(out, p); else { s.down = true; this.falling.push(s); out.crushed.push(s); }
     }
     return out;
   }

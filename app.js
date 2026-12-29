@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { menuOf } from './menus.js';
 import { findTown, metersBetween } from './places.js';
-import { RULES, MODES, newRun, roam, enter, order, checkIn, gained, isRolling, speed, pace, capacity, history, madeIt, addDeals, percent } from './game.js';
+import { RULES, MODES, newRun, dayOf, roam, crush, broke, review, stars, enter, order, checkIn, gained, speed, pace, capacity, history, madeIt, addDeals, percent } from './game.js';
 import { World, hero as shade, join } from './world.js';
 import { Hero, Portrait, sun } from './hero.js';
 
@@ -73,7 +73,19 @@ $('cityForm').onsubmit = async e => {
 const spot = params.get('at')?.split(',').map(Number); // ?at=39.768,-86.158 fills in a spot, for testing
 if (spot?.length === 2 && spot.every(Number.isFinite)) $('here').onclick = () => { lock(true); begin(...spot); };
 
-let town;
+// His life so far: which day it is, stars won, and how big he has become. Kept on this phone.
+let career = { day: 1, stars: {}, size: 0 }; try { career = { ...career, ...JSON.parse(localStorage.getItem('career')) }; } catch {}
+const keep = () => { try { localStorage.setItem('career', JSON.stringify(career)); } catch {} };
+const starCount = () => Object.values(career.stars).reduce((a, b) => a + b, 0);
+function welcome() {
+  const d = dayOf(career.day);
+  $('today').innerHTML = `<b>Day ${d.n}: ${d.name}</b><span>${usd(d.money).replace('.00', '')}. ${d.brief}</span>`;
+  $('again').hidden = career.day === 1; $('again').textContent = `Start over from day 1 (you have ${starCount()} stars)`;
+}
+$('again').onclick = () => { career = { day: 1, stars: {}, size: 0 }; keep(); welcome(); };
+welcome();
+
+let town, home;
 async function begin(lat, lon) {
   const at = { lat: +lat.toFixed(3), lon: +lon.toFixed(3) }; // about a block; the exact spot never leaves the phone
   say('Finding food near there...');
@@ -81,8 +93,7 @@ async function begin(lat, lon) {
   try { found = await findTown(at, r => say(`Not much close by. Looking ${Math.round(r / 1609)} miles out...`)); }
   catch { lock(false); return say('The restaurant lookup is busy. Wait a few seconds and try again.'); }
   if (!found.places.length) { lock(false); return say('No restaurants on the map around there. Try a bigger town.'); }
-  town = addDeals(found, today());
-  await play(document.querySelector('[name=mode]:checked').value);
+  home = found; await play(params.has('debug') && +params.get('day') || career.day);
 }
 
 /* ---- The 3D stage ---- */
@@ -91,16 +102,17 @@ function setup() {
   gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
   gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe6f5'); scene.fog = new THREE.Fog('#bfe6f5', 600, 1300);
-  camera = new THREE.PerspectiveCamera(42, 1, 8, 2200); light = sun(scene);
+  camera = new THREE.PerspectiveCamera(42, 1, 20, 6000); light = sun(scene);
   light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0006; light.shadow.normalBias = .6;
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: '#97d269' })); grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass);
   dude = new Hero(); scene.add(dude.root);
-  puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial(), 70); puffs.frustumCulled = false; puffs.list = []; scene.add(puffs);
+  puffs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshLambertMaterial(), PUFFS); puffs.frustumCulled = false; puffs.list = []; scene.add(puffs);
   puffs.setColorAt(0, new THREE.Color('#ffffff'));
 }
-function burst(x, y, z, n, colors, force = 26) {
-  for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = force * (.4 + Math.random()); puffs.list.push({ x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: force * (.6 + Math.random()), s: 1 + Math.random() * 1.8, t: .8, c: new THREE.Color(colors[i % colors.length]) }); }
-  puffs.list = puffs.list.slice(-70);
+const PUFFS = 260;
+function burst(x, y, z, n, colors, force = 26, big = 1, spread = 0) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = force * (.4 + Math.random()); puffs.list.push({ x: x + (Math.random() - .5) * spread, y: y * (.4 + Math.random()), z: z + (Math.random() - .5) * spread, spin: Math.random() * 9, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: force * (.6 + Math.random()), s: (1 + Math.random() * 1.8) * big, t: .8 + Math.random() * .5 * big, c: new THREE.Color(colors[i % colors.length]) }); }
+  puffs.list = puffs.list.slice(-PUFFS);
 }
 /** Names go to the closest restaurants first; any that would overlap shrink to a badge, or step aside. */
 const V3 = new THREE.Vector3();
@@ -118,9 +130,9 @@ function tidySigns() {
 const T3 = new THREE.Object3D();
 function drawPuffs(dt) {
   puffs.list = puffs.list.filter(p => (p.t -= dt) > 0);
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < PUFFS; i++) {
     const p = puffs.list[i]; T3.scale.setScalar(p ? p.s * Math.min(1, p.t * 3) : 0);
-    if (p) { p.vy -= 70 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y = Math.max(1, p.y + p.vy * dt); T3.position.set(p.x, p.y, p.z); puffs.setColorAt(i, p.c); }
+    if (p) { p.vy -= 70 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y = Math.max(1, p.y + p.vy * dt); T3.position.set(p.x, p.y, p.z); T3.rotation.set(p.spin + p.t * 6, p.spin, p.t * 5); puffs.setColorAt(i, p.c); }
     T3.updateMatrix(); puffs.setMatrixAt(i, T3.matrix);
   }
   puffs.instanceMatrix.needsUpdate = true; puffs.instanceColor.needsUpdate = true;
@@ -142,6 +154,9 @@ function shopSign(p) {
   const s = new THREE.Sprite(look(c)); Object.assign(s, { full: s.material, plain: look(dot), wide: w / 236, ratio: w / 236, renderOrder: 5 }); return s;
 }
 function openShop(p, x, z) {
+  // Neighbours in one strip mall land on the same bit of kerb: spread them out so each can be reached.
+  const free = (a, b) => ![...shops.values()].some(s => s.real && s.p.id !== p.id && Math.hypot(s.x - a, s.z - b) < 27), [ox, oz] = [x, z];
+  for (let i = 0; i < 60 && !free(x, z); i++) { const turn = i * 2.4, out = 12 * Math.sqrt(i + 4); x = ox + Math.cos(turn) * out; z = oz + Math.sin(turn) * out; }
   shops.get(p.id)?.group?.removeFromParent();
   const color = kind(p)[0], group = new THREE.Group(), slats = Array.from({ length: 6 }, (_, i) => [new THREE.BoxGeometry(2.4, .7, 5), i % 2 ? '#ffffff' : color, -6 + i * 2.4, 8, 7.5]);
   const hut = new THREE.Mesh(join([[new THREE.BoxGeometry(14, 10, 11), '#fff4e2', 0, 5], [new THREE.BoxGeometry(15.5, 1.8, 12.5), color, 0, 10.8], [new THREE.BoxGeometry(3.4, 6, .5), '#6b3f26', -3.4, 3, 5.7], [new THREE.BoxGeometry(5, 3.6, .5), '#7cc7ea', 2.8, 4.6, 5.7], ...slats]), new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -151,55 +166,82 @@ function openShop(p, x, z) {
   shops.set(p.id, { p, x, z, group, sign, ring, hut, real: true });
 }
 
-/* ---- A run ---- */
-let run, best, bestP, pos, vel, armed, open, over, rolled, stats, seen = 0;
-function askRobot(mode) {
+/* ---- A day ---- */
+let day, run, best, bestP, pos, vel, armed, open, over, ending, stats, near = null, driven = false, seen = 0;
+function askRobot() {
   best = null;
   bestP = new Promise((ok, no) => {
     const w = new Worker('robot.js', { type: 'module' });
-    w.onmessage = e => { w.terminate(); ok(best = e.data.best); }; w.onerror = no; w.postMessage({ mode, town });
+    w.onmessage = e => { w.terminate(); ok(best = e.data.best); }; w.onerror = no; w.postMessage({ mode: day, town });
   });
   bestP.catch(() => {});
 }
-async function play(mode) {
-  const mine = ++stage; run = newRun(mode, town); askRobot(mode);
+async function play(n) {
+  const mine = ++stage; day = dayOf(n); town = addDeals(home, `${today()}#${n}`); run = newRun(day, town); askRobot();
   say('Building your town...');
   try {
     if (!gl) setup();
     await document.fonts.load('600 44px Rubik');
     world?.dispose(); for (const s of shops.values()) s.group?.removeFromParent(); shops.clear();
-    world = new World(scene, town.at, town.places, openShop);
+    world = new World(scene, town.at, town.places, openShop, p => kind(p)[0]);
     for (const p of town.places) { const { x, z } = world.toXZ(p); shops.set(p.id, { p, x, z }); } // rough spots until their streets load
     await world.update(0, 0);
     if (!world.tiles.get(world.home())) throw Error('no map');
   } catch (e) { console.warn(e); lock(false); $('start').hidden = false; $('result').hidden = true; return say('The map would not load. Check your connection and try again.'); }
   if (mine !== stage) return;
   pos = world.kerb(); vel = { x: 0, z: 0 }; world.clear(pos.x, pos.z, 10);
-  armed = null; open = null; over = false; rolled = false; stats = { flat: 0, cars: 0, meters: 0 };
-  dude.shape(0); dude.facing = 0; dude.tilt.quaternion.identity(); camera.ready = false;
+  armed = open = near = null; over = ending = driven = false; stats = { flat: 0, cars: 0, meters: 0 };
+  dude.shape(bulk()); dude.facing = 0; dude.tilt.quaternion.identity(); camera.ready = false;
   lock(false); say(''); portrait?.hide();
-  $('start').hidden = $('result').hidden = $('sheet').hidden = true; $('hud').hidden = $('tools').hidden = false; $('goals').hidden = mode !== 'deal'; $('view').hidden = false;
-  toast('Drag anywhere to move. Roll into a ring to eat.', 5000); hud(); size(); last = performance.now(); requestAnimationFrame(frame);
+  $('start').hidden = $('result').hidden = $('sheet').hidden = $('stop').hidden = true; $('hud').hidden = $('tools').hidden = false; $('goals').hidden = day.goal !== 'deal'; $('view').hidden = false; $('night').className = '';
+  $('until').textContent = `Day ${n}, home by ${time(run.end).replace(':00', '')}`;
+  toast(`${day.name}: ${day.brief}`, 6000); hud(); size(); last = performance.now(); requestAnimationFrame(frame);
 }
 
-/* ---- Steering ---- */
-const keys = new Set(), stick = { on: false };
+/* ---- Steering and zoom ---- */
+const keys = new Set(), fingers = new Map(), stick = { on: false };
+let zoom = 1; try { zoom = +localStorage.getItem('zoom') || 1; } catch {}
+function setZoom(z) { zoom = Math.max(.4, Math.min(2.3, z)); try { localStorage.setItem('zoom', zoom); } catch {} }
+$('in').onclick = () => setZoom(zoom / 1.3); $('out').onclick = () => setZoom(zoom * 1.3);
+$('view').addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom * Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .003)); }, { passive: false });
 const KEY = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
-addEventListener('keydown', e => { if (e.code === 'Escape' && open) return leaveShop(); if (KEY[e.code] && !open && $('start').hidden && $('result').hidden) { small(); keys.add(KEY[e.code]); e.preventDefault(); } });
-addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
-$('view').onpointerdown = e => { if (open) return; small(); Object.assign(stick, { on: true, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); $('view').setPointerCapture(e.pointerId); $('stick').hidden = false; $('stick').style.translate = `${e.clientX}px ${e.clientY}px`; $('stick').firstElementChild.style.translate = '0 0'; };
-$('view').onpointermove = e => { if (!stick.on || e.pointerId !== stick.id) return; const dx = e.clientX - stick.x, dy = e.clientY - stick.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 52); stick.dx = d < 6 ? 0 : dx / d * k; stick.dy = d < 6 ? 0 : dy / d * k; $('stick').firstElementChild.style.translate = `${dx / d * k * 40}px ${dy / d * k * 40}px`; };
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && open) return leaveShop();
+  if (open || !$('start').hidden || !$('result').hidden) return;
+  if (KEY[e.code]) { small(); keys.add(KEY[e.code]); e.preventDefault(); }
+  if ((e.code === 'Space' || e.code === 'Enter') && near) { e.preventDefault(); enterShop(near); }
+  if (e.key === '+' || e.key === '=') setZoom(zoom / 1.2); if (e.key === '-') setZoom(zoom * 1.2);
+});
+addEventListener('keyup', e => keys.delete(KEY[e.code])); addEventListener('blur', () => { keys.clear(); fingers.clear(); letGo(); });
+const showStick = () => { $('stick').style.translate = `${stick.x}px ${stick.y}px`; $('stick').firstElementChild.style.translate = `${stick.dx * 40}px ${stick.dy * 40}px`; };
+const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+let pinch = 0;
+$('view').onpointerdown = e => {
+  if (open) return; small(); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); $('view').setPointerCapture(e.pointerId);
+  if (fingers.size === 2) { letGo(); pinch = gap() * zoom; return; }
+  if (fingers.size === 1) { Object.assign(stick, { on: true, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }); $('stick').hidden = false; showStick(); }
+};
+$('view').onpointermove = e => {
+  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) return setZoom(pinch / Math.max(20, gap()));
+  if (!stick.on || e.pointerId !== stick.id) return;
+  let dx = e.clientX - stick.x, dy = e.clientY - stick.y; const d = Math.hypot(dx, dy) || 1, REACH = 44;
+  if (d > REACH) { stick.x += dx / d * (d - REACH); stick.y += dy / d * (d - REACH); } // the pad trails the thumb, so turning back is instant
+  const k = d < 5 ? 0 : Math.min(1, d / REACH); stick.dx = dx / d * k; stick.dy = dy / d * k; showStick();
+};
 const letGo = () => { stick.on = false; stick.dx = stick.dy = 0; $('stick').hidden = true; };
-$('view').onpointerup = $('view').onpointercancel = letGo;
+$('view').onpointerup = $('view').onpointercancel = e => { fingers.delete(e.pointerId); if (e.pointerId === stick.id || !fingers.size) letGo(); };
 function wish() {
+  if (ending) return { x: 0, z: 0 };
   let x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0), z = (keys.has('d') ? 1 : 0) - (keys.has('u') ? 1 : 0);
   if (x || z) { const d = Math.hypot(x, z); return { x: x / d, z: z / d }; }
   return stick.on ? { x: stick.dx, z: stick.dy } : { x: 0, z: 0 };
 }
+$('stop').onclick = () => near && !open && !ending && enterShop(near);
 
 /* ---- Every frame ---- */
-let last = 0, tick = 0, slow = 0, wet = false, shake = 0;
-const bulk = () => Math.min(1.7, gained(run) / RULES.ballAt);
+let last = 0, tick = 0, slow = 0, wet = false, shake = 0, side = 1, hugged = 0, hop = 0;
+const bulk = () => Math.min(2.4, career.size + gained(run) / RULES.ballAt * .9);
 function size() { if (!gl) return; const w = innerWidth, h = innerHeight; gl.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', size);
 
@@ -209,53 +251,62 @@ function frame(now) {
   slow += real > .03 && real < .5 ? 1 : slow > 0 ? -.5 : 0; // a struggling phone gets a softer picture instead of a jerky one
   if (slow > 45 && gl.getPixelRatio() > 1) { gl.setPixelRatio(Math.max(1, gl.getPixelRatio() - .5)); size(); slow = 0; } else if (slow > 90 && gl.shadowMap.enabled) { light.castShadow = false; slow = 0; }
 
-  const rolling = isRolling(run), R = dude.R, reach = Math.min(rolling ? R * .8 : 7, 26);
+  const R = dude.R, reach = R * .85, top = speed(run) * MINUTES * pace(town) * (wet ? .6 : 1);
   if (!open) {
-    const w = wish(), top = speed(run) * MINUTES * pace(town) * (wet ? .5 : 1), grip = rolling ? 1.5 : 9, ease = 1 - Math.exp(-dt * (w.x || w.z ? grip : rolling ? .9 : 11));
+    // Quick to answer, a touch heavier as he grows. Letting go brakes.
+    const w = wish(), ease = 1 - Math.exp(-dt * (w.x || w.z ? 8 - 2 * Math.min(1.5, dude.bulk) : 4.5));
+    if (w.x || w.z) driven = true;
     vel.x += (w.x * top - vel.x) * ease; vel.z += (w.z * top - vel.z) * ease;
-    let x = pos.x + vel.x * dt, z = pos.z + vel.z * dt;
-    const b = world.bump(x, z, reach, rolling ? R * 1.25 : 0);
-    if (b.nx || b.nz) {
-      const into = vel.x * b.nx + vel.z * b.nz;
-      if (into < 0) { const k = rolling ? 1.45 : 1; vel.x -= into * b.nx * k; vel.z -= into * b.nz * k; if (into < -25) { dude.wobble = .16; shake = Math.min(5, -into * .05); sfx.bonk(); } }
+    const b = world.bump(pos.x + vel.x * dt, pos.z + vel.z * dt, reach);
+    const into = vel.x * b.nx + vel.z * b.nz; if (into < 0) { // restaurants do not budge: he glances off and keeps his speed round the side
+      const pace = Math.max(Math.hypot(vel.x, vel.z), top * Math.hypot(w.x, w.z)), along = vel.x * -b.nz + vel.z * b.nx; if (now - hugged > 250) { side = along < 0 ? -1 : 1; if (into < -30) { dude.wobble = .12; sfx.bonk(); } } hugged = now;
+      vel.x = -b.nz * side * pace * .95; vel.z = b.nx * side * pace * .95;
     }
-    if (b.flattened) { stats.flat += b.flattened; vel.x *= .86; vel.z *= .86; shake = 4; sfx.crush(); burst(b.x, 5, b.z, 12, ['#f4a58a', '#fbe3d4', '#b8483c', '#c9b3e6'], 34); if (stats.flat <= 1 || stats.flat % 10 === 0) toast(stats.flat === 1 ? 'He flattened a building' : `${stats.flat} buildings flattened`); }
+    if (b.crushed.length) {
+      const before = stats.flat; stats.flat += b.crushed.length; run = crush(run, b.crushed.length); shake = Math.min(7, 2.5 + b.crushed.reduce((a, s) => a + s.size, 0) * .05);
+      if (now - (sfx.at || 0) > 90) { sfx.at = now; sfx.crush(); }
+      for (const s of b.crushed) { const [cx, cz] = s.ring.reduce((a, p) => [a[0] + p[0] / s.ring.length, a[1] + p[1] / s.ring.length], [0, 0]), c = '#' + s.color.getHexString(), n = Math.min(26, 8 + s.size * .4), large = Math.min(3, 1 + s.size * .02); burst(cx, s.h * .7, cz, n, [c, '#8d8792', c, '#c9beb2'], 26, large, s.size * .9); burst(cx, 3, cz, n * .6, ['#e6dccb', '#d5cabb'], 20, large * 1.7, s.size); }
+      for (const m of [1, 10, 25, 50, 100, 200, 400]) if (before < m && stats.flat >= m) toast(m === 1 ? 'Crushed! That works off lunch, too' : `${stats.flat} buildings crushed`);
+    }
     const went = Math.hypot(b.x - pos.x, b.z - pos.z); stats.meters += went; pos = { x: b.x, z: b.z };
-    run = roam(run, went, dt * MINUTES, town);
-    if (run.clock >= RULES.end) return finish();
-    if (tick % 6 === 0) { wet = world.swimming(pos.x, pos.z); if (went > .3 && (rolling || wet)) burst(pos.x, 1, pos.z, 1, wet ? ['#d8f3ff'] : ['#e8dcc2'], 9); }
-    if (armed) { const s = shops.get(armed); if (Math.hypot(s.x - pos.x, s.z - pos.z) > 26 + R) armed = null; }
-    let close = null, d0 = 15 + R * .6;
-    for (const s of shops.values()) { const d = Math.hypot(s.x - pos.x, s.z - pos.z); if (d < d0 && s.p.id !== armed) { d0 = d; close = s; } }
-    if (close && !armed) enterShop(close);
+    if (!ending) { run = roam(run, went, dt * MINUTES, town); if (run.clock >= run.end) endDay('It is late. Time to go home.'); }
+    if (tick % 6 === 0) { wet = world.swimming(pos.x, pos.z); if (went > .3) burst(pos.x, 1, pos.z, 1, wet ? ['#d8f3ff'] : ['#e8dcc2'], 9); }
+    if (armed) { const s = shops.get(armed); if (Math.hypot(s.x - pos.x, s.z - pos.z) > 30 + R) armed = null; }
+    near = null; let d0 = 20 + R * 1.05;
+    for (const s of shops.values()) { const d = Math.hypot(s.x - pos.x, s.z - pos.z); if (d < d0) { d0 = d; near = s; } }
+    // Rolling past never stops him: he goes in when he slows down there, or when the button is pressed.
+    if (near && driven && !ending && near.p.id !== armed && Math.hypot(vel.x, vel.z) < top * .3 && !(w.x || w.z)) enterShop(near);
   } else { vel.x *= Math.exp(-dt * 10); vel.z *= Math.exp(-dt * 10); }
+  const offer = near && !open && !ending ? `Eat at ${near.p.name}` : ''; $('stop').hidden = !offer; if (offer && $('stop').textContent !== offer) $('stop').textContent = offer;
 
-  stats.cars += world.animate(dt, pos.x, pos.z, rolling ? reach : -9);
+  stats.cars += world.animate(dt, pos.x, pos.z, reach);
   const goal = bulk(), next = dude.bulk + (goal - dude.bulk) * Math.min(1, dt * 5); dude.shape(Math.abs(goal - next) < .001 ? goal : next);
   dude.chew(performance.now() < seen ? Math.abs(Math.sin(now / 55)) : 0);
-  dude.root.position.set(pos.x, wet ? -4 : 1, pos.z); dude.move(dt, open ? 0 : vel.x, open ? 0 : vel.z, rolling && !open);
+  // He bounds over the little restaurant huts instead of bumping into them.
+  let roof = 0; for (const s of shops.values()) if (s.real) { const d = Math.hypot(s.x - pos.x, s.z - pos.z), k = Math.max(0, Math.min(1, (24 - d) / 14)); roof = Math.max(roof, k * k * (3 - 2 * k)); }
+  hop += (roof * 11.7 - hop) * Math.min(1, dt * 18);
+  dude.root.position.set(pos.x, (wet ? -4 : 1) + hop, pos.z); dude.move(dt, open ? 0 : vel.x, open ? 0 : vel.z, !open && Math.hypot(vel.x, vel.z) > 9);
   drawPuffs(dt);
 
-  const wide = camera.aspect, want = (150 + R * 5.5) * (open ? .5 : 1), far = Math.max(want * (open ? 1.5 : 1.15), want / wide * (wide < 1 ? .92 : .6)) / (2 * Math.tan(21 * Math.PI / 180));
+  const wide = camera.aspect, want = open || ending ? 90 + R * 3.2 : (250 + R * 6) * zoom, far = Math.max(want * (open ? 1.5 : 1.15), want / wide * (wide < 1 ? .92 : .6)) / (2 * Math.tan(21 * Math.PI / 180));
   // With the menu open, slide him into the part of the screen it leaves free.
-  const seat = open ? innerWidth < 800 ? { x: 0, z: far * .24 } : { x: -far * .24, z: 0 } : { x: vel.x * .35, z: vel.z * .35 };
-  const aim = { x: pos.x + seat.x, z: pos.z + seat.z, far }, k = camera.ready ? 1 - Math.exp(-dt * 4) : 1; camera.at ||= { ...aim }; for (const i in aim) camera.at[i] += (aim[i] - camera.at[i]) * k; camera.ready = true;
+  const seat = open ? innerWidth < 800 ? { x: 0, z: far * .24 } : { x: -far * .24, z: 0 } : { x: vel.x * .2, z: vel.z * .2 };
+  const aim = { x: pos.x + seat.x, z: pos.z + seat.z, far }, k = camera.ready ? 1 - Math.exp(-dt * 7) : 1; camera.at ||= { ...aim }; for (const i in aim) camera.at[i] += (aim[i] - camera.at[i]) * k; camera.ready = true;
   shake *= Math.exp(-dt * 9); const j = still ? 0 : shake;
-  camera.position.set(camera.at.x + Math.sin(now / 17) * j, camera.at.far * .76, camera.at.z + camera.at.far * .65 + Math.cos(now / 13) * j); camera.lookAt(camera.at.x, dude.mid, camera.at.z);
-  scene.fog.near = camera.at.far + 420; scene.fog.far = camera.at.far + 980;
-  shade.value.set(pos.x, dude.mid, pos.z, R + 9);
-  light.target.position.set(pos.x, 0, pos.z); light.position.set(pos.x - 170, 330, pos.z + 130);
-  const span = Math.min(420, camera.at.far * .9), s = light.shadow.camera; if (Math.abs(s.right - span) > 12) { s.left = s.bottom = -span; s.right = s.top = span; s.near = 20; s.far = 1100; s.updateProjectionMatrix(); }
+  camera.position.set(camera.at.x + Math.sin(now / 17) * j, camera.at.far * .76, camera.at.z + camera.at.far * .65 + Math.cos(now / 13) * j); camera.lookAt(camera.at.x, dude.mid + (open ? hop : 0), camera.at.z);
+  scene.fog.near = camera.at.far * 1.1 + 420; scene.fog.far = camera.at.far * 1.25 + 900;
+  shade.value.set(pos.x, dude.mid + hop, pos.z, R + 9);
+  light.target.position.set(pos.x, 0, pos.z); light.position.set(pos.x - 270, 520, pos.z + 205);
+  const span = Math.min(620, camera.at.far * .8), s = light.shadow.camera; if (Math.abs(s.right - span) > 12) { s.left = s.bottom = -span; s.right = s.top = span; s.near = 20; s.far = 1500; s.updateProjectionMatrix(); }
   scene.getObjectByName('grass').position.set(pos.x, 0, pos.z);
   for (const s of shops.values()) if (s.real) {
     const d = Math.hypot(s.x - pos.x, s.z - pos.z); s.group.visible = d < 1100; if (!s.group.visible) continue;
-    const high = camera.at.far * (s.p.id === open ? .001 : d > 420 ? .055 : .085); s.sign.scale.set(high * s.sign.ratio, high, 1); s.sign.position.y = 15 + high * .5; s.ring.scale.setScalar(1 + Math.sin(now / 260) * .05);
+    const high = camera.at.far * (s.p.id === open ? .001 : d > 420 ? .05 : .075); s.sign.scale.set(high * s.sign.ratio, high, 1); s.sign.position.y = 15 + high * .5; s.ring.scale.setScalar(1 + Math.sin(now / 260) * .05);
   }
   gl.render(scene, camera);
   if (tick % 5 === 0) { hud(); radar(); }
   if (tick % 12 === 1) tidySigns();
   if (tick % 60 === 0) world.update(pos.x, pos.z);
-  if (run.mode === 'huge' && isRolling(run) && !rolled && !open) { rolled = true; toast('Too round to walk. He rolls now!'); sfx.roll(); }
   requestAnimationFrame(frame);
 }
 
@@ -289,17 +340,17 @@ function hud() {
 }
 let toastT; function toast(t, ms = 2200) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, ms); }
 
-function enterShop(s) { armed = open = s.p.id; run = enter(run, s.p); letGo(); keys.clear(); sfx.door(); $('toast').hidden = true; menu(s.p); }
+function enterShop(s) { driven = false; fingers.clear(); armed = open = s.p.id; run = enter(run, s.p); letGo(); keys.clear(); sfx.door(); $('toast').hidden = true; menu(s.p); }
 function leaveShop() { open = null; $('sheet').hidden = true; }
 function menu(p, word = '') {
   const items = menuOf(p.menu).items;
   $('sheet').hidden = false;
-  $('sheet').innerHTML = `<div class="head"><div><h2>${esc(p.name)}</h2><p class="note" role="status">${word || (p.guessed ? 'No menu on file, so this is a guess' : 'What looks filling?')}</p></div><button class="x" data-do="close" aria-label="Leave">${X}</button></div>
+  $('sheet').innerHTML = `<div class="head"><div><h2>${esc(p.name)}</h2><p class="note" role="status">${word || (p.guessed ? 'No menu on file, so this is a guess' : day.goal === 'protein' ? 'What has the most protein?' : 'What looks filling?')}</p></div><button class="x" data-do="close" aria-label="Leave">${X}</button></div>
     ${p.deal ? `<p class="dealline">${esc(p.deal.text)}</p>` : ''}
     <div class="menu">${items.map((it, i) => `<button class="dish" data-eat="${i}">${esc(it.name)}${run.counts[it.name] ? `<span>${run.counts[it.name] > 1 ? `Had ${run.counts[it.name]}, getting bored of it` : 'Had one'}</span>` : ''}</button>`).join('')}</div>
     <div class="row"><button class="go" data-do="close">Leave</button>${run.counts['here ' + p.id] ? '' : `<button class="quiet" data-do="checkin">I'm really here</button>`}</div>`;
 }
-const NO = { money: 'Card declined. That costs more than he has.', full: 'No room. Move around for a while to digest.', time: 'The kitchen is closing.' };
+const NO = { money: 'Card declined. That costs more than he has.', again: 'He already had that today and refuses to repeat it.', full: 'No room. Go and crush some buildings to work it off.', time: 'The kitchen is closing.' };
 $('sheet').onclick = async e => {
   const b = e.target.closest('button'); if (!b || b.disabled || !open) return;
   const p = shops.get(open).p;
@@ -308,9 +359,9 @@ $('sheet').onclick = async e => {
     const item = menuOf(p.menu).items[b.dataset.eat], top = $('sheet').scrollTop, r = order(run, p, item, town);
     if (r.no) { sfx.no(); menu(p, NO[r.no]); }
     else {
-      run = r.run; seen = performance.now() + 900; dude.wobble = .13; sfx.chomp(); burst(pos.x, dude.mid + dude.H, pos.z, 9, ['#ffc21a', '#c2560c', '#fff4e2', '#d42a26'], 20); hud();
+      run = r.run; seen = performance.now() + 900; dude.wobble = .13; sfx.chomp(); burst(pos.x, dude.mid + dude.H + hop, pos.z, 9, ['#ffc21a', '#c2560c', '#fff4e2', '#d42a26'], 20); hud();
       menu(p, `He ate the ${esc(item.name)}`);
-      if (madeIt(run)) { for (const x of $('sheet').querySelectorAll('button')) x.disabled = true; const mine = stage; setTimeout(() => mine === stage && finish(), 1400); }
+      const fed = madeIt(run); if (fed || broke(run, town)) { for (const x of $('sheet').querySelectorAll('button')) x.disabled = true; const mine = stage; setTimeout(() => mine === stage && endDay(fed ? 'Fed! That is the whole day covered.' : 'The money is gone. That is the day.'), 1100); }
     }
     $('sheet').scrollTop = top; $('sheet').querySelector(`[data-eat="${b.dataset.eat}"]`)?.focus({ preventScroll: true });
   }
@@ -324,46 +375,51 @@ $('sheet').onclick = async e => {
     if (open === p.id) menu(p, word);
   }
 };
-$('done').onclick = () => run && !over && finish();
+$('done').onclick = () => run && !over && endDay('Early night.');
 
-/* ---- The end, where the secrets come out ---- */
-const list = s => history(s).filter(e => e.type === 'eat').map(e => `<li><span>${esc(e.item)}<br><small>${esc(e.place)}${e.deal ? ', deal' : ''}</small></span><span>${num(e.cal)} cal</span><span>${usd(e.price)}</span></li>`).join('') || '<li>Nothing at all</li>';
-async function finish() {
-  over = true; open = null; letGo(); keys.clear();
-  const r = $('result'), ended = run, mine = stage; for (const id of ['sheet', 'hud', 'tools', 'toast']) $(id).hidden = true; r.hidden = false; r.scrollTop = 0;
-  const won = madeIt(ended), title = ended.mode === 'huge' ? `${num(gained(ended))} calories` : won ? `Fed for ${usd(ended.spent)}` : 'Still hungry';
-  const extra = [`Travelled ${miles(stats.meters)}, burning ${num(ended.burned)} calories`, stats.flat && `flattened ${stats.flat} building${stats.flat > 1 ? 's' : ''}`, stats.cars && `ran over ${stats.cars} car${stats.cars > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-  r.innerHTML = `<div><div class="big"></div><h2>${title}</h2><p class="verdict">Checking against the best run the robot found...</p>
-    <button class="go" data-r="again">Try again</button><div class="row"><button class="quiet" data-r="share">Share</button><button class="quiet" data-r="town">Change game or town</button></div>
-    <h3>What it all really was</h3><ol>${list(ended)}</ol><p class="note">${extra}.</p><div class="robot"></div></div>`;
-  pose(r.querySelector('.big'), Math.min(1.7, gained(ended) / RULES.ballAt), false);
-  let share = title;
+/* ---- Night, then the morning after, where the secrets come out ---- */
+function endDay(why) {
+  if (ending || over) return; ending = true; open = null; near = null; letGo(); fingers.clear(); keys.clear();
+  for (const id of ['sheet', 'hud', 'tools', 'stop']) $(id).hidden = true; toast(why, 2300);
+  if (!still) $('night').className = 'fall'; const mine = stage; setTimeout(() => mine === stage && morning(), still ? 900 : 2100);
+}
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.700.8-5 4.600 1.300 6.600L12 17.300l-5.900 3.300 1.300-6.600-5-4.600 6.700-.8z"/></svg>';
+const food = e => day.goal === 'huge' ? `${num(e.cal)} calories` : day.goal === 'protein' ? `${num(e.protein)}g protein` : `${num(e.cal)} calories, ${num(e.protein)}g protein`;
+async function morning() {
+  over = true; const r = $('result'), ended = run, mine = stage, n = day.n, next = dayOf(n + 1);
+  const amount = day.goal === 'huge' ? `${num(gained(ended))} calories` : day.goal === 'protein' ? `${num(ended.protein)}g of protein` : madeIt(ended) ? `Fed for ${usd(ended.spent)}` : 'Still hungry';
+  let bot = null; try { bot = await Promise.race([bestP, new Promise((_, no) => setTimeout(no, 6000))]); } catch {}
+  if (mine !== stage) return;
+  const pc = bot ? percent(ended, bot) : 0, got = stars(pc), rows = bot ? review(ended, town, bot) : history(ended).filter(e => e.type === 'eat'), worst = rows.filter(e => e.instead).sort((a, b) => b.price - a.price)[0];
+  const first = career.stars[n] === undefined, grew = bulk();
+  career.stars[n] = Math.max(got, career.stars[n] || 0);
+  if (first) { career.day = Math.max(career.day, n + 1); career.size = Math.min(1.5, career.size + (grew - career.size) * .22); } // some of every feast stays on
+  keep();
+  const verdict = !bot ? 'Nobody kept score last night, so there is nothing to compare with.' : day.goal === 'deal' && !madeIt(ended) ? 'He never got a full day of food and protein.' : pc > 100 ? 'Better than the best plan we could find. Outstanding.' : `${pc}% of the best day possible.`;
+  const plan = bot ? history(bot).filter(e => e.type === 'eat') : [];
+  $('toast').hidden = true; $('view').hidden = true; $('night').className = ''; r.hidden = false; r.scrollTop = 0;
+  r.innerHTML = `<div><h2>The morning after day ${n}</h2><div class="big"></div>
+    <p class="stars" role="img" aria-label="${got} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < got ? 'won' : ''}" style="--i:${i}">${STAR}</i>`).join('')}</p>
+    <p class="amount">${amount}</p><p class="verdict">${verdict}</p>
+    <section class="tomorrow"><h3>Day ${n + 1}: ${next.name}</h3><p>${usd(next.money).replace('.00', '')}. ${next.brief}</p><button class="go" data-r="next">Start day ${n + 1}</button></section>
+    ${worst ? `<h3>Biggest mistake</h3><p class="oops">You paid ${usd(worst.price)} for the ${esc(worst.item)}. ${usd(worst.instead.price)} at ${esc(worst.instead.place)} would have got you the <b>${esc(worst.instead.item)}</b>.</p>` : rows.length && bot ? '<h3>No bad buys</h3><p class="oops">Every single thing was good value. Now find more of it.</p>' : ''}
+    <h3>What you picked</h3><ol>${rows.map(e => `<li><div><b>${esc(e.item)}</b><small>${esc(e.place)}. ${food(e)} for ${usd(e.price)}</small>${e.instead ? `<p class="swap">Should have been: <b>${esc(e.instead.item)}</b> at ${esc(e.instead.place)}, ${food(e.instead)} for ${usd(e.instead.price)}${e.instead.deal ? ' on a deal' : ''}</p>` : bot ? '<p class="nice">Good pick</p>' : ''}</div></li>`).join('') || '<li>Nothing at all</li>'}</ol>
+    ${plan.length ? `<details><summary><b>The best day possible</b></summary><p class="note">${day.goal === 'huge' ? num(gained(bot)) + ' calories' : day.goal === 'protein' ? num(bot.protein) + 'g of protein' : 'A full day of food'} for ${usd(bot.spent)}</p><ol>${plan.map(e => `<li><div><b>${esc(e.item)}</b><small>${esc(e.place)}. ${food(e)} for ${usd(e.price)}${e.deal ? ' on a deal' : ''}</small></div></li>`).join('')}</ol></details>` : ''}
+    <p class="note">He rolled ${miles(stats.meters)}, crushed ${stats.flat} building${stats.flat === 1 ? '' : 's'} and flattened ${stats.cars} car${stats.cars === 1 ? '' : 's'}. ${starCount()} stars so far.</p>
+    <div class="row"><button class="quiet" data-r="retry">Replay day ${n}</button><button class="quiet" data-r="share">Share</button><button class="quiet" data-r="town">Change town</button></div></div>`;
+  pose(r.querySelector('.big'), grew, false);
+  for (let i = 0; i < got; i++) noise([523, 659, 784][i], [523, 659, 784][i], .22, 'triangle', .14, .35 + i * .22);
   r.onclick = async e => {
     const b = e.target.closest('button'), act = b?.dataset.r;
-    if (act === 'again') { b.disabled = true; b.textContent = 'Setting up...'; play(ended.mode); }
-    if (act === 'town') { stage++; r.hidden = true; $('start').hidden = false; $('view').hidden = true; pose($('toy'), .35, true); }
+    if (act === 'next') { b.disabled = true; b.textContent = 'Waking up...'; play(n + 1); }
+    if (act === 'retry') { b.disabled = true; b.textContent = 'Going back...'; play(n); }
+    if (act === 'town') { stage++; r.hidden = true; $('start').hidden = false; welcome(); pose($('toy'), .35, true); }
     if (act === 'share') {
-      const text = `Roly Poly: ${share}.`, url = location.origin + location.pathname;
+      const text = `Roly Poly day ${n}, ${day.name}: ${amount}, ${pc}% of perfect.`, url = location.origin + location.pathname;
       try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); b.textContent = 'Copied'; } } catch {}
     }
   };
-  let verdict, bot;
-  try {
-    bot = await bestP;
-    if (ended.mode === 'deal' && !madeIt(bot)) verdict = won ? 'The robot could not do it at all here. You win.' : 'The robot could not do it here either.';
-    else {
-      const pc = percent(ended, bot), key = `best2:${ended.mode}:${town.at.lat},${town.at.lon}:${today()}`;
-      let old = 0; try { old = +localStorage.getItem(key) || 0; if (pc > old) localStorage.setItem(key, pc); } catch {}
-      verdict = ended.mode === 'deal' && !won ? `He needed 2,000 calories and 100g of protein, and got ${num(ended.eaten)} and ${num(ended.protein)}g.`
-        : pc > 100 ? `${pc}% of the robot's best run. You beat it.` : `${pc}% of the best run the robot could find here today.`;
-      if (old > pc) verdict += ` Your best today is ${old}%.`;
-      if (pc) share = `${title}, ${pc}% of perfect`;
-    }
-  } catch { verdict = 'The robot is not answering, so there is nothing to compare with this time.'; }
-  if (mine !== stage) return;
-  r.querySelector('.verdict').textContent = verdict;
-  if (bot) r.querySelector('.robot').innerHTML = `<details><summary><b>Show the robot's run</b> (spoils today's answers)</summary><p class="note">${ended.mode === 'huge' ? num(gained(bot)) + ' calories for ' + usd(bot.spent) : usd(bot.spent)}</p><ol>${list(bot)}</ol></details>`;
 }
 
-if (params.has('debug')) window.roly = { get run() { return run; }, get pos() { return pos; }, get town() { return town; }, get best() { return best; }, get open() { return open; }, get fps() { return tick; }, shops, info: () => gl.info.render,
-  go(id) { const s = shops.get(id); if (open) leaveShop(); pos = { x: s.x, z: s.z }; vel = { x: 0, z: 0 }; armed = null; }, feed(n) { run = { ...run, eaten: run.eaten + n }; }, digest(clock) { run = { ...run, stomach: 0, clock }; } };
+if (params.has('debug')) window.roly = { get run() { return run; }, get pos() { return pos; }, get town() { return town; }, get best() { return best; }, get open() { return open; }, get fps() { return tick; }, shops, get stats() { return stats; }, get zoom() { return zoom; }, get tuck() { return dude.tuck; }, get size0() { return career.size; }, walls: () => [...world.near('solids', pos.x, pos.z, 30)].filter(s => s.keep).map(s => s.ring.map(p => [Math.round(p[0] - pos.x), Math.round(p[1] - pos.z)]).slice(0, 8)), kept: () => { let up = 0, down = 0; for (const t of world.tiles.values()) for (const l of t.solids.values()) for (const s of l) if (s.keep) s.down ? down++ : up++; return { up, down }; }, info: () => gl.info.render,
+  go(id) { const s = shops.get(id); if (open) leaveShop(); pos = { x: s.x, z: s.z }; vel = { x: 0, z: 0 }; armed = null; driven = true; }, feed(n) { run = { ...run, eaten: run.eaten + n }; }, size(n) { career.size = n; }, digest(clock) { run = { ...run, stomach: 0, clock }; } };

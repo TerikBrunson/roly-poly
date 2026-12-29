@@ -1,17 +1,17 @@
 // The robot player: tries thousands of runs under the same rules and keeps the best it finds.
 // It is very good, not perfect, so beating 100% is possible.
-import { MODES, newRun, travel, quote, eat, gained, madeIt, score } from './game.js';
+import { MODES, newRun, travel, eat, gained, madeIt, score } from './game.js';
 import { menuOf } from './menus.js';
 
-export function bestRun(mode, town, width = 70) {
-  const start = newRun(mode, town), T = MODES.deal;
+export function bestRun(day, town, width = 70) {
+  const start = newRun(day, town), mode = start.mode, T = MODES.deal;
   const seen = new Set();
   const pool = town.places.filter(p => p.deal || !seen.has(p.menu) && seen.add(p.menu)).slice(0, 30);
-  const worth = i => mode === 'huge' ? i.cal / i.price : Math.min(i.cal / T.cal, 99) / i.price + i.protein / T.protein / i.price;
-  const options = pool.map(place => ({ place, items: [...menuOf(place.menu).items].sort((a, b) => worth(b) - worth(a)).slice(0, 5)
+  const worth = i => mode === 'huge' ? i.cal / i.price : mode === 'protein' ? i.protein / i.price : Math.min(i.cal / T.cal, 99) / i.price + i.protein / T.protein / i.price;
+  const options = pool.map(place => ({ place, items: [...menuOf(place.menu).items].sort((a, b) => worth(b) - worth(a)).slice(0, start.once ? 8 : 5)
     .concat(place.deal?.item ? menuOf(place.menu).items.filter(i => i.name === place.deal.item) : []) }));
   // A hopeful guess of where a half-finished run could end up, to compare runs that have spent different amounts.
-  const hope = s => mode === 'huge' ? gained(s) + s.money * 170
+  const hope = s => mode === 'huge' ? gained(s) + s.money * 170 : mode === 'protein' ? s.protein + s.money * 9
     : -(s.spent + 4.2 * Math.max(0, 1 - s.eaten / T.cal) + 8 * Math.max(0, 1 - s.protein / T.protein));
   let beam = [start], best = start;
   for (let depth = 0; depth < 18 && beam.length; depth++) {
