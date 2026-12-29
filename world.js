@@ -347,12 +347,12 @@ export class World {
     this.blocks.instanceMatrix.needsUpdate = this.blocks.instanceColor.needsUpdate = true;
   }
   /** Goes straight through ordinary buildings, bringing them down. Restaurants stay up, and he slides round them. */
-  bump(x, z, r) {
-    const out = { x, z, nx: 0, nz: 0, crushed: [] };
+  bump(x, z, r, flying) {
+    const out = { x, z, nx: 0, nz: 0, crushed: [], over: 0 };
     for (const s of this.near('solids', x, z, r)) {
       if (s.down) continue;
       const p = pushOut(s.ring, out.x, out.z, r); if (!p) continue;
-      if (s.keep) Object.assign(out, p); else { s.down = true; this.falling.push(s); out.crushed.push(s); }
+      if (s.keep && flying) out.over = Math.max(out.over, s.h); else if (s.keep) Object.assign(out, p); else { s.down = true; this.falling.push(s); out.crushed.push(s); }
     }
     return out;
   }

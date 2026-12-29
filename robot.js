@@ -3,8 +3,8 @@
 import { MODES, newRun, travel, eat, gained, madeIt, score } from './game.js';
 import { menuOf } from './menus.js';
 
-export function bestRun(day, town, width = 70) {
-  const start = newRun(day, town), mode = start.mode, T = MODES.deal;
+export function bestRun(day, town, perks = {}, width = 70) {
+  const start = newRun(day, town, perks), mode = start.mode, T = MODES.deal;
   const seen = new Set();
   const pool = town.places.filter(p => p.deal || !seen.has(p.menu) && seen.add(p.menu)).slice(0, 30);
   const worth = i => mode === 'huge' ? i.cal / i.price : mode === 'protein' ? i.protein / i.price : Math.min(i.cal / T.cal, 99) / i.price + i.protein / T.protein / i.price;
@@ -32,4 +32,4 @@ export function bestRun(day, town, width = 70) {
   }
   return best;
 }
-if (typeof WorkerGlobalScope !== 'undefined') onmessage = e => postMessage({ id: e.data.id, best: bestRun(e.data.mode, e.data.town) });
+if (typeof WorkerGlobalScope !== 'undefined') onmessage = e => postMessage({ id: e.data.id, best: bestRun(e.data.mode, e.data.town, e.data.perks) });

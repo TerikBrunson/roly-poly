@@ -1,7 +1,9 @@
 // Prototype menu data. Calories and protein are from memory and approximate; prices are rough
 // national guesses. Replace both with checked figures before treating the game as accurate.
 // Item: [name, price $, calories, protein g, food weight g]
-const M = (name, kind, match, items) => ({ name, kind, match, items: items.map(([n, price, cal, protein, grams]) => ({ name: n, price, cal, protein, grams })) });
+// Everywhere sells some kind of drink.
+const withDrink = items => items.some(([n]) => /coke|baja|shake|frap|mocha|frozen/i.test(n)) ? items : [...items, ['Large Soda', 2.29, 280, 0, 600]];
+const M = (name, kind, match, items) => ({ name, kind, match, items: withDrink(items).map(([n, price, cal, protein, grams]) => ({ name: n, price, cal, protein, grams })) });
 
 export const CHAINS = {
   mcdonalds: M("McDonald's", 'burger', /^mc ?donald/i, [

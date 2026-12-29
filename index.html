@@ -18,6 +18,8 @@
 <header id="hud" hidden>
   <div class="stat"><b id="money"></b><span>to spend</span></div>
   <div class="stat"><b id="clock"></b><span id="until"></span></div>
+  <div class="stat"><b id="score"></b><span id="scoreNote">crush points</span></div>
+  <div class="stat" id="meal" role="img" aria-label=""><i>Main</i><i>Side</i><i>Drink</i></div>
   <div class="belly" role="meter" aria-label="Stomach" aria-valuemin="0" aria-valuemax="100" id="belly"><i></i><span></span></div>
   <div id="goals" hidden>
     <div class="belly" role="meter" aria-label="Food goal" aria-valuemin="0" aria-valuemax="100" id="food"><i></i><span></span></div>
@@ -30,6 +32,12 @@
   <button id="mute"></button>
   <button id="done">End day</button>
   <p>&copy; OpenStreetMap, OpenMapTiles, OpenFreeMap</p>
+</div>
+<p id="combo" hidden></p>
+<div id="power" hidden><i></i><span></span></div>
+<div id="moves" hidden>
+  <button id="flop" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7 10l5 5 5-5M4 20h16"/></svg><b>Flop</b><i></i></button>
+  <button id="ultra"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l6 5-6 5M12 7l6 5-6 5"/></svg><b>Ultra</b><small></small><i></i></button>
 </div>
 <button id="stop" class="go" hidden></button>
 <div id="night"></div>

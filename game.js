@@ -1,5 +1,6 @@
 // The rules. No screen, no network: the page and the robot player both use exactly these functions.
 import { menuOf } from './menus.js';
+import { courseOf, tierFor } from './powers.js';
 import { metersBetween } from './places.js';
 
 export const RULES = {
@@ -20,7 +21,7 @@ const WEEK = [
   { name: 'Muscle day', goal: 'protein', money: 20, brief: 'Size does not count today. Eat the most protein you can.' },
   { name: 'Something new', goal: 'huge', money: 20, once: true, brief: 'He refuses to eat the same thing twice.' },
   { name: 'Cheap date', goal: 'deal', money: 30, brief: "Get a full day's food and protein, and spend as little as you can." },
-  { name: 'Half day', goal: 'huge', money: 20, end: 13 * 60, brief: 'Home by 1pm. Pick places close together.' },
+  { name: 'Half day', goal: 'huge', money: 20, end: 14 * 60, brief: 'Home by 2pm. Every minute counts.' },
   { name: 'Payday', goal: 'huge', money: 50, brief: 'Plenty of cash. Now his stomach is the problem.' },
 ];
 /** Day 1, 2, 3... The week repeats with less money each time round. */
@@ -29,20 +30,22 @@ export function dayOf(n) {
   return { ...d, n, money: d.goal === 'deal' ? d.money : Math.round(d.money * (1 - .15 * week)) };
 }
 
-export function newRun(day, town) {
+export function newRun(day, town, perks = {}) {
   if (typeof day === 'string') day = MODES[day];
-  return { mode: day.goal, budget: day.money, once: !!day.once, end: day.end || RULES.end, money: day.money, spent: 0, clock: RULES.start, lat: town.at.lat, lon: town.at.lon, place: null,
+  return { mode: day.goal, budget: day.money, once: !!day.once, end: (day.end || RULES.end) + 45 * (perks.owl || 0), money: day.money + 3 * (perks.cash || 0),
+    perks, coupons: perks.coupon || 0, free: 1 + (perks.free || 0), head: 700 * (perks.start || 0), tier: tierFor(700 * (perks.start || 0)), crushPoints: 0, bonus: 0, earned: 0, courses: {}, meals: 0, spent: 0, clock: RULES.start, lat: town.at.lat, lon: town.at.lon, place: null,
     eaten: 0, burned: 0, protein: 0, stomach: 0, counts: {}, log: null };
 }
 export const gained = s => Math.max(0, s.eaten - s.burned);
 export const fatness = s => Math.min(1, gained(s) / RULES.ballAt);
-export const capacity = s => RULES.stomach + gained(s) * .08;
+export const capacity = s => RULES.stomach * (1 + .33 * (s.perks?.stomach || 0)) + gained(s) * .08;
 export const history = s => { const out = []; for (let n = s.log; n; n = n.prev) out.unshift(n.entry); return out; };
 export const madeIt = s => s.mode === 'deal' && s.eaten >= MODES.deal.cal && s.protein >= MODES.deal.protein;
+export const MEAL = 1000;
 export const cents = n => Math.round(n * 100) / 100;
 
 /** Metres a minute. The rounder he is, the better he rolls. */
-export const speed = s => 90 + 40 * fatness(s);
+export const speed = s => 36 + 16 * fatness(s);
 
 export function trip(s, place, town) {
   // 1.3: streets are longer than a straight line. Spread-out towns move him faster so they stay playable.
@@ -57,8 +60,6 @@ export function roam(s, meters, minutes, town) {
   pass(n, Math.min(minutes, s.end - s.clock));
   return n;
 }
-/** Knocking buildings down is hard work: it makes room in his stomach. */
-export const crush = (s, buildings) => ({ ...s, stomach: Math.max(0, s.stomach - 15 * buildings) });
 export const enter = (s, place) => ({ ...s, lat: place.lat, lon: place.lon, place: place.id, log: { prev: s.log, entry: { type: 'go', id: place.id, place: place.name } } });
 const pass = (s, minutes) => { s.clock += minutes; s.stomach = Math.max(0, s.stomach - minutes * RULES.digestPerMinute); };
 
@@ -81,6 +82,7 @@ export function quote(s, place, item, town) {
   if (d && (!d.item || d.item === item.name) && at >= d.from && at < d.to && !(d.once && s.counts['deal ' + place.id])) {
     price = d.price ?? price * d.times; deal = true;
   }
+  if (s.coupons > 0) price *= .5;
   price = cents(price);
   const reason = s.once && count ? 'again' : at + RULES.orderMinutes > s.end ? 'time' : price > s.money + 1e-9 ? 'money' : null;
   return { price, deal, wait, count, cal: Math.round(item.cal * worth), protein: Math.round(item.protein * worth), reason };
@@ -94,7 +96,14 @@ export function eat(s, place, item, town) {
   n.stomach += item.grams;
   pass(n, RULES.orderMinutes);
   n.money = cents(s.money - q.price); n.spent = cents(s.spent + q.price);
-  n.eaten += q.cal; n.protein += q.protein;
+  n.eaten += q.cal; n.protein += q.protein; if (s.coupons) n.coupons--;
+  n.tier = Math.max(s.tier, tierFor(gained(n) + s.head));
+  // A main, a side and a drink from three different places make a full meal.
+  const course = courseOf(item.name);
+  if (!s.courses[course] && !Object.values(s.courses).includes(place.id)) {
+    n.courses = { ...s.courses, [course]: place.id };
+    if (Object.keys(n.courses).length === 3) { n.courses = {}; n.meals++; n.bonus += MEAL; }
+  }
   n.log = { prev: s.log, entry: { type: 'eat', place: place.name, item: item.name, price: q.price, cal: q.cal, protein: q.protein, deal: q.deal, at: s.clock + q.wait } };
   return n;
 }
@@ -129,7 +138,6 @@ export function review(s, town, best) {
     return { ...e, instead };
   });
 }
-export const stars = pc => pc >= 90 ? 3 : pc >= 65 ? 2 : pc >= 35 ? 1 : 0;
 
 export function random(seed) { // same text, same numbers, on every phone
   let h = 1779033703;
@@ -152,13 +160,19 @@ export function addDeals(town, date) {
   return { ...town, places };
 }
 
-/** Bigger is better in both modes. For the deal mode it is money NOT spent, and nothing if the target was missed. */
+/** What the robot plays for: how well the day's goal went, in the goal's own units. */
 export const score = s => s.mode === 'huge' ? gained(s) : s.mode === 'protein' ? s.protein : madeIt(s) ? s.budget - s.spent : 0;
-/** 0-100+, against the robot. */
-export function percent(s, best) {
-  if (s.mode === 'deal') return madeIt(s) ? Math.round(100 * best.spent / Math.max(.01, s.spent)) : 0;
-  return Math.round(100 * score(s) / Math.max(1, score(best)));
+/** The food part of the points. Calories spent on ultra rolls are gone, so fuel has a price. */
+export function foodPoints(s) {
+  if (s.mode === 'huge') return Math.round(gained(s));
+  if (s.mode === 'protein') return s.protein * 25;
+  if (madeIt(s)) return 3000 + Math.max(0, Math.round((s.budget - s.spent) * 100));
+  return Math.round(750 * (Math.min(1, s.eaten / MODES.deal.cal) + Math.min(1, s.protein / MODES.deal.protein)));
 }
+export const points = s => foodPoints(s) + s.crushPoints + s.bonus;
+/** Points needed for one, two and three stars: food alone earns two at best, three takes smashing as well. */
+export const starMarks = best => [.5, 1, 1.7].map(k => Math.max(300, Math.round(foodPoints(best) * k / 50) * 50));
+export const stars = (total, best) => starMarks(best).filter(m => total >= m).length;
 /** The bonus for a real visit: cash to spend, or money off the bill when the bill is the score. Once per place. */
 export function checkIn(s, place) {
   if (s.counts['here ' + place.id]) return s;
