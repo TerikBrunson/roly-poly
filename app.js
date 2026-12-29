@@ -102,7 +102,7 @@ async function begin(lat, lon) {
 let gl, scene, camera, light, world, dude, puffs, arrow, stage = 0;
 function setup() {
   gl = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
-  gl.setPixelRatio(Math.min(2, devicePixelRatio)); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  let sharp = 2; try { sharp = +localStorage.getItem('sharpness') || 2; } catch {} gl.setPixelRatio(Math.min(sharp, devicePixelRatio)); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene(); scene.background = new THREE.Color('#bfe6f5'); scene.fog = new THREE.Fog('#bfe6f5', 600, 1300);
   camera = new THREE.PerspectiveCamera(42, 1, 20, 6000); light = sun(scene);
   light.castShadow = true; light.shadow.mapSize.set(2048, 2048); light.shadow.bias = -.0006; light.shadow.normalBias = .6;
@@ -338,7 +338,8 @@ function frame(now) {
   if (over) return;
   const real = (now - last) / 1000, dt = Math.min(.05, Math.max(.001, real)); last = now; tick++;
   slow += real > .03 && real < .5 ? 1 : slow > 0 ? -.5 : 0; // a struggling phone gets a softer picture instead of a jerky one
-  if (slow > 45 && gl.getPixelRatio() > 1) { gl.setPixelRatio(Math.max(1, gl.getPixelRatio() - .5)); size(); slow = 0; } else if (slow > 90 && gl.shadowMap.enabled) { light.castShadow = false; slow = 0; }
+  // No canvas resize mid-game: Playwright's Windows WebKit shows any resized canvas blank (even on a bare page; real iPhones unchecked). Shadows go now, sharpness next visit.
+  if (slow > 60) { slow = 0; if (light.castShadow) light.castShadow = false; else if (gl.getPixelRatio() > 1) try { localStorage.setItem('sharpness', Math.max(1, gl.getPixelRatio() - .5)); } catch {} }
 
   const R = dude.R, reach = R * .85, top = speed(run) * MINUTES * pace(town) * (wet ? .6 : 1) * (power?.p === 'spicy' ? 1.6 : power?.p === 'ice' ? 1.3 : 1);
   if (!open) {
