@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17243a">
+<title>Ten games</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<main id="menu">
+  <header><h1>Ten games</h1><p>Nothing alike. Try each one and mark the ones worth keeping.</p></header>
+  <ol id="games"></ol>
+  <footer><button id="copy" hidden>Copy my ratings</button><p>Looking for the rolling food game? <a href="../">Roly Poly</a> and its <a href="../ten/">ten versions</a> are still here. Progress is saved in this browser only.</p></footer>
+</main>
+<div id="play" hidden>
+  <div id="bar"><button id="back" aria-label="Back to all games"></button><b id="title"></b><span id="best"></span><button id="help">How to play</button><button id="mute"></button></div>
+  <div id="host"></div>
+</div>
+<dialog id="brief"></dialog>
+<p id="toast" role="status" hidden></p>
+</body>
+</html>

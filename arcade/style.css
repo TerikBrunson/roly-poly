@@ -1,0 +1,53 @@
+@font-face { font-family: Rubik; src: url(fonts/rubik-latin.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: Bowlby; src: url(fonts/bowlby-one-400-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Pixel; src: url(fonts/pixelify-sans-latin.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Patrick; src: url(fonts/patrick-hand-400-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Fell; src: url(fonts/im-fell-english-400-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Elite; src: url(fonts/special-elite-400-latin.woff2) format("woff2"); font-display: swap; }
+:root { --bar: 56px; }
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font: 400 1rem/1.4 Rubik, sans-serif; background: #17243a; color: #f4f7fb; min-height: 100dvh; overflow-x: hidden; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 3px #10151f; }
+[hidden] { display: none !important; }
+.ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+#menu { max-width: 980px; margin: auto; padding: 34px 18px 60px; }
+#menu header { margin-bottom: 26px; }
+h1 { font: 400 clamp(2.6rem, 11vw, 5rem)/1 Bowlby, sans-serif; text-wrap: balance; }
+#menu header p { font-size: 1.125rem; line-height: 1.5; margin-top: 12px; max-width: 44ch; }
+#games { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 30px 24px; }
+#games li { display: grid; gap: 10px; }
+.poster { position: relative; display: block; width: 100%; padding: 0; border-radius: 20px; overflow: hidden; background: var(--bg); color: var(--ink); text-align: left; transition: transform .3s cubic-bezier(.16, 1, .3, 1); }
+.poster canvas { display: block; width: 100%; aspect-ratio: 16 / 10; }
+.poster strong { display: block; padding: 12px 18px 0; font: 400 1.75rem/1.1 var(--face), sans-serif; }
+.poster .tag { display: block; padding: 6px 18px 18px; font-size: 1.0625rem; min-height: 4.4em; }
+@media (hover: hover) { .poster:hover { transform: translateY(-5px); } .poster:hover canvas { filter: brightness(1.05); } }
+.poster:active { transform: scale(.985); }
+.rate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rate button { min-height: 44px; border-radius: 12px; background: #253654; font-weight: 600; }
+.rate button[aria-pressed=true] { background: #f4f7fb; color: #17243a; }
+.record { font-weight: 600; min-height: 1.4em; padding: 0 4px; }
+#menu footer { margin-top: 44px; display: grid; gap: 18px; justify-items: start; }
+#menu footer a { color: inherit; font-weight: 600; }
+#copy { min-height: 50px; padding: 0 24px; border-radius: 14px; background: #ffc53a; color: #17243a; font-weight: 700; }
+
+#play { position: fixed; inset: 0; display: grid; grid-template: var(--bar) minmax(0, 1fr) / minmax(0, 1fr); background: #10151f; }
+#bar { display: flex; align-items: center; gap: 8px; padding: 0 8px; background: #10151f; }
+#bar button { min-height: 44px; min-width: 44px; display: grid; place-items: center; background: none; border-radius: 10px; font-weight: 600; padding: 0 8px; white-space: nowrap; }
+#title { white-space: nowrap; }
+#best { flex: 1; min-width: 0; text-align: right; font-size: .9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#host { position: relative; } :where(#host) { overflow: hidden; min-height: 0; }
+#host .stage { display: block; }
+
+#brief { margin: auto; width: min(92vw, 460px); padding: 0; border: 0; border-radius: 24px; background: var(--bg, #fff); color: var(--ink, #111); overflow: hidden; }
+#brief::backdrop { background: #0a0f18cc; }
+#brief div { padding: 22px; display: grid; gap: 14px; }
+#brief h2 { font: 400 2.1rem/1.05 var(--face), sans-serif; }
+#brief p { font-size: 1.125rem; }
+#brief button { min-height: 58px; border-radius: 16px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 1.1875rem; }
+#toast { position: fixed; z-index: 20; left: 50%; top: calc(var(--bar) + 60px); translate: -50%; width: max-content; max-width: 90vw; padding: 11px 20px; border-radius: 14px; background: #10151f; color: #fff; font-weight: 600; text-align: center; pointer-events: none; box-shadow: 0 6px 16px #0006; }
+@media (max-width: 480px) { #help { font-size: .875rem; } #best { font-size: .8125rem; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
