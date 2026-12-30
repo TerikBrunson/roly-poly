@@ -18,7 +18,7 @@ export default {
       const ok = i === q.win; wait = ok ? 1.9 : 2.8; g.vel.x *= .3; g.vel.z *= .3;
       if (ok) { streak++; right++; best = Math.max(best, streak); const won = 100 + Math.round(left / limit * 50) + 20 * Math.min(10, streak - 1); points += won; g.size = Math.min(1.7, g.size + .06); g.chewing = g.time + 1; sfx.good(); g.float(`+${won}`, plates[i].x, plates[i].z, 'good'); g.burst(plates[i].x, 16, plates[i].z, 26, ['#ffc21a', '#fff', '#e5322d'], 40); }
       else { streak = 0; lives--; g.size = Math.max(.1, g.size - .12); sfx.bad(); g.shake(7); g.float(i < 0 ? 'Too slow' : 'Nope', g.pos.x, g.pos.z, 'bad'); }
-      for (const p of plates) { g.remove(p.tag); p.tag = label(`${p.d.name}: ${q.ask.show(p.d)}`, { bg: p.i === q.win ? '#2f7a33' : '#2b1238', high: 1 }); g.scene.add(p.tag); p.ring.material.color.set(p.i === q.win ? '#35c04a' : '#8d8792'); }
+      for (const p of plates) { g.remove(p.tag); p.tag = label(q.ask.show(p.d), { bg: p.i === q.win ? '#2f7a33' : '#2b1238', high: 1 }); g.scene.add(p.tag); p.ring.material.color.set(p.i === q.win ? '#35c04a' : '#8d8792'); }
       left = 0; if (!lives) g.end({ title: right > 14 ? 'Walking menu' : right > 6 ? 'Knows his food' : 'Needs more field work', lost: right < 5, score: points, wait: 2600, lines: [`${right} right answers`, `Longest streak ${best}`, `Last one: ${q.set[q.win].name}, ${q.ask.show(q.set[q.win])}`] });
     }
     return {
@@ -28,7 +28,7 @@ export default {
         for (const p of plates) { if (p.fall > 0) { p.fall = Math.max(0, p.fall - dt * 420); if (!p.fall) { g.shake(3); sfx.bonk(); g.burst(p.x, 3, p.z, 8, ['#fff'], 24); } } }
         g.hud([['points', points], ['lives', lives, lives === 1 ? 'hot' : ''], ['streak', streak]], left > 0 ? ['Time', left / limit, '#b4501f'] : null); g.side(q ? `<h2 class="ask">${esc(q.ask.q)}</h2>` : '<h2 class="ask">Get ready</h2>'); g.target = null; g.seat = { x: g.vel.x * .08, z: g.vel.z * .08 }; g.zoomBy = innerWidth < innerHeight ? .95 : 1.5;
       },
-      draw(dt, now) { const high = g.far * (innerWidth < innerHeight ? .03 : .04); for (const p of plates) { p.m.position.set(p.x, 22 + p.fall + Math.sin(now / 300 + p.i) * 2, p.z); p.m.rotation.y = now / 700; const fit = Math.min(1, (innerWidth < innerHeight ? 215 : 330) / (high * p.tag.ratio)); p.tag.scale.set(high * p.tag.ratio * fit, high * fit, 1); p.tag.position.set(innerWidth < innerHeight ? mid + (p.x - mid) * .5 : p.x, 58 + p.fall * .3, p.z + (innerWidth < innerHeight ? p.i % 2 * 44 - 10 : 0)); } },
+      draw(dt, now) { const high = g.far * (innerWidth < innerHeight ? .03 : .04); for (const p of plates) { p.m.position.set(p.x, 22 + p.fall + Math.sin(now / 300 + p.i) * 2, p.z); p.m.rotation.y = now / 700; const fit = Math.min(1, (innerWidth < innerHeight ? 215 : 330) / (high * p.tag.ratio)); p.tag.scale.set(high * p.tag.ratio * fit, high * fit, 1); p.tag.position.set(innerWidth < innerHeight ? mid + (p.x - mid) * .5 : p.x, 70 + p.fall * .3, p.z + (innerWidth < innerHeight ? p.i % 2 * 44 - 10 : 0)); } },
       dots: () => plates.map(p => ({ x: p.x, z: p.z, r: 14, color: '#' + p.disk.material.color.getHexString() })),
       bot: () => left > 0 && q ? towards(g, plates[q.win]) : { x: 0, z: 0 },
     };
