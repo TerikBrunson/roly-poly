@@ -147,3 +147,4 @@ details { margin-top: 24px; }
 summary { cursor: pointer; min-height: 44px; }
 #result .note { color: #4a2b33; }
 #result li span:not(:first-child) { white-space: nowrap; }
+.tenlink { text-align: center; margin-bottom: 12px; } .tenlink a { display: inline-block; padding: 12px; color: inherit; font-weight: 700; text-underline-offset: 3px; }

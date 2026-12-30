@@ -352,7 +352,8 @@ export class World {
     for (const s of this.near('solids', x, z, r)) {
       if (s.down) continue;
       const p = pushOut(s.ring, out.x, out.z, r); if (!p) continue;
-      if (s.keep && flying) out.over = Math.max(out.over, s.h); else if (s.keep) Object.assign(out, p); else { s.down = true; this.falling.push(s); out.crushed.push(s); }
+      const hard = this.rule ? this.rule(s) : s.keep; // `rule` lets another game decide what stands firm
+      if (hard && flying) out.over = Math.max(out.over, s.h); else if (hard) Object.assign(out, p); else { s.down = true; this.falling.push(s); out.crushed.push(s); }
     }
     return out;
   }

@@ -10,8 +10,8 @@ const mesh = (geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { cons
 export const radius = bulk => 8.5 + bulk * 16;
 
 export class Hero {
-  constructor() {
-    this.root = new THREE.Group(); this.tilt = new THREE.Group(); this.root.add(this.tilt);
+  constructor(tint = RED) {
+    this.tint = tint; this.root = new THREE.Group(); this.tilt = new THREE.Group(); this.root.add(this.tilt);
     this.canvas = document.createElement('canvas'); this.canvas.width = 512; this.canvas.height = 256;
     this.shirt = new THREE.CanvasTexture(this.canvas); this.shirt.colorSpace = THREE.SRGBColorSpace;
     this.body = mesh(ball, toon('#ffffff', { map: this.shirt })); this.line = mesh(ball, ink); this.line.castShadow = false;
@@ -32,7 +32,7 @@ export class Hero {
   paint(b) { // shirt rides up as he grows
     const x = this.canvas.getContext('2d'), hem = 256 * Math.max(.36, .66 - .27 * b), belt = 256 * Math.min(.7, .67 + .04 * b);
     x.fillStyle = SKIN; x.fillRect(0, 0, 512, 256);
-    x.fillStyle = RED; x.fillRect(0, 0, 512, hem); x.fillStyle = '#ffffff'; for (let y = 34; y < hem - 6; y += 34) x.fillRect(0, y, 512, 13);
+    x.fillStyle = this.tint; x.fillRect(0, 0, 512, hem); x.fillStyle = '#ffffff'; for (let y = 34; y < hem - 6; y += 34) x.fillRect(0, y, 512, 13);
     x.fillStyle = BLUE; x.fillRect(0, belt, 512, 256); x.fillStyle = '#1f478c'; x.fillRect(0, belt, 512, 7);
     if (belt - hem > 16) { x.fillStyle = '#b87348'; x.beginPath(); x.ellipse(128, (hem + belt) / 2 + 3, 4, 5, 0, 0, 7); x.fill(); }
     this.shirt.needsUpdate = true;

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2b1238">
+<title>Roly Poly: ten versions</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" hidden></canvas>
+<div id="floats" aria-hidden="true"></div>
+<div id="stick" hidden><i></i></div>
+<div id="play" hidden>
+  <div id="left"><div id="hud"></div><div id="side" hidden></div></div>
+  <div id="tools"><canvas id="radar" aria-label="Map of what is near"></canvas><button id="quit">Quit</button><button id="mute"></button></div>
+  <div id="point" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l17 8-17 8 4-8z"/></svg><b></b></div>
+  <div id="moves"></div>
+</div>
+<p id="toast" role="status" hidden></p>
+<div id="ask" role="dialog" aria-modal="true" hidden></div>
+
+<main id="menu">
+  <header>
+    <h1>Ten ways to roll</h1>
+    <p class="lead">Ten different games, one hungry dude, your real town. Try them all and mark the ones worth keeping.</p>
+    <div id="where"><button id="here">Use where I am</button><form id="cityForm"><input id="city" type="search" placeholder="Or type any city" aria-label="City" autocomplete="off" enterkeyhint="go"><button>Go</button></form></div>
+    <p id="status" role="status"></p>
+  </header>
+  <ol id="games"></ol>
+  <footer><button id="copy" hidden>Copy my ratings</button><p>Your location is rounded to about a block, then sent to OpenStreetMap services to find restaurants and draw the map. Menus, prices and calories are rough game numbers. Not connected with any restaurant. Map data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> and <a href="https://openfreemap.org">OpenFreeMap</a>.</p><p><a href="../">Back to the main game</a></p></footer>
+</main>
+<section id="brief" hidden></section>
+</body>
+</html>
