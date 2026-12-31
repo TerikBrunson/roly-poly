@@ -18,4 +18,4 @@ export const RIVALS = [
 /** What a shopper goes for next: the dealer wants the best bargain left, the others what they like. */
 export function fancy(who, table, random = Math.random) { const free = table.filter(i => !i.gone && !i.eyed && !i.held); if (free.length < 4) return null; const bargain = i => i.value / i.ask, l = who.likes ? free.filter(i => who.likes.includes(i.name)) : [...free].sort((a, b) => bargain(b) - bargain(a)).slice(0, 3), from = l.length ? l : free; return from[random() * from.length | 0]; }
 /** Seconds until the next one makes a move, and how many can at once. It gets busier every Saturday. */
-export const rush = day => ({ first: Math.max(4, 9 - day), gap: Math.max(3, 7.5 - day * .8), most: day < 2 ? 2 : day < 4 ? 3 : 4, eye: Math.max(.62, 1.08 - day * .09) });
+export const rush = (day, things = 24) => ({ first: Math.max(4, 9 - day), gap: Math.max(3, 7.5 - day * .8) * Math.max(1, 24 / Math.max(8, things)), most: day < 2 ? 2 : day < 4 ? 3 : 4, eye: Math.max(.62, 1.08 - day * .09) });

@@ -41,4 +41,13 @@ export function rival(wins, seed) {
   return { champ, moves, hp: Math.round((58 + wins * 24) * (champ ? 1.35 : 1)), hit: 8 + wins * 1.8, size: champ ? 1.3 : 1 };
 }
 /** The wall of old monsters: best first, one entry for each drawing, twelve at most. */
-export function hang(wall, m, always = false) { if (!m.body.length || m.wins < 1 && !always) return wall; const same = q => JSON.stringify(q.body[0]) === JSON.stringify(m.body[0]), old = wall.find(same), keep = old && old.wins > m.wins ? { ...m, wins: old.wins } : m; return [...wall.filter(q => !same(q)), structuredClone(keep)].sort((a, b) => b.wins - a.wins).slice(0, 12); }
+export function hang(wall, m, always = false) { if (!m.body.length || m.wins < 1 && !always) return wall; const same = q => JSON.stringify(q.body[0]) === JSON.stringify(m.body[0]), old = wall.find(same), keep = old && old.wins > m.wins ? { ...m, wins: old.wins } : m; const rest = wall.filter(q => !same(q)).sort((a, b) => b.wins - a.wins).slice(0, always ? 11 : 12); return [...rest, structuredClone(keep)].sort((a, b) => b.wins - a.wins).slice(0, 12); }
+/* A drawing in a link. Strokes are thinned, and every point becomes four characters. */
+const PENS = ['black', 'red', 'blue', 'green', 'yellow', 'pink'], A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', two = v => { const n = Math.round(Math.max(0, Math.min(1, v)) * 4095); return A64[n >> 6] + A64[n & 63]; }, one = s => (A64.indexOf(s[0]) * 64 + A64.indexOf(s[1])) / 4095;
+const thin = pts => { const n = Math.min(pts.length, Math.max(2, Math.min(24, Math.ceil(pts.length / 2)))); return n < 2 ? pts : Array.from({ length: n }, (_, i) => pts[Math.round(i * (pts.length - 1) / (n - 1))]); };
+export function post(m) { const pack = l => l.slice(0, 60).map(s => `${Math.max(0, PENS.indexOf(s.c))}${two(s.w)}${thin(s.pts).map(([x, y]) => two(x) + two(y)).join('')}`).join('.'); return [encodeURIComponent(m.name).replace(/[.~!*'()]/g, c => '%' + c.charCodeAt(0).toString(16)), m.type === 'throw' ? 't' : 's', Math.min(99, m.wins), pack(m.body), pack(m.eyes), pack(m.mouth), pack(m.gun), m.dots.slice(0, 6).map(([x, y]) => two(x) + two(y)).join('')].join('~'); }
+/** The monster in a link, or null if somebody has been at it. */
+export function unpost(text) {
+  try { const p = String(text).split('~'); if (p.length !== 8 || text.length > 30000) return null; const pts = t => { if (!/^([\w-]{4})+$/.test(t)) throw 0; return t.match(/.{4}/g).slice(0, 60).map(q => [one(q), one(q.slice(2))]); }, open = t => t ? t.split('.').slice(0, 60).map(s => ({ c: PENS[+s[0]] || 'black', w: Math.max(.01, Math.min(.12, one(s.slice(1, 3)))), pts: pts(s.slice(3)), n: 0 })) : [];
+    const m = wake({ name: decodeURIComponent(p[0]), type: p[1] === 't' ? 'throw' : 'swing', wins: Math.min(99, +p[2] | 0), body: open(p[3]), eyes: open(p[4]), mouth: open(p[5]), gun: open(p[6]), dots: p[7] ? pts(p[7]) : [] }); return m.body.length ? m : null; } catch { return null; }
+}

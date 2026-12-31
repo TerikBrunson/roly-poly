@@ -44,3 +44,7 @@ export class Bits {
 }
 export const icon = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const I = { x: icon('<path d="M6 6l12 12M18 6L6 18"/>'), yes: icon('<path d="M4 13l5 5L20 6"/>'), maybe: icon('<path d="M4 12h16"/>'), turn: icon('<path d="M20 12a8 8 0 1 1-3-6.200M20 3v5h-5"/>'), back: icon('<path d="M15 5l-7 7 7 7"/>') };
+/** Brings the page up to date without replacing buttons, so a tap that is half done still lands. */
+export function morph(a, b) { if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return a.replaceWith(b); if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return; } for (const q of [...a.attributes]) if (!b.hasAttribute(q.name)) a.removeAttribute(q.name); for (const q of b.attributes) if (a.getAttribute(q.name) !== q.value) a.setAttribute(q.name, q.value); const p = [...a.childNodes], n = [...b.childNodes]; n.forEach((c, i) => p[i] ? morph(p[i], c) : a.append(c)); p.slice(n.length).forEach(c => c.remove()); }
+/** Puts new HTML into an element that way. */
+export const put = (el, html) => { const t = document.createElement(el.tagName); t.innerHTML = html; const a = [...el.childNodes], b = [...t.childNodes]; b.forEach((c, i) => a[i] ? morph(a[i], c) : el.append(c)); a.slice(b.length).forEach(c => c.remove()); };

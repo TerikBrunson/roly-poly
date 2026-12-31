@@ -33,7 +33,8 @@ Object.assign(ITEMS, {
   na: { name: 'Air rune', gold: 2 }, nw: { name: 'Water rune', gold: 2 }, ne: { name: 'Earth rune', gold: 2 }, nf: { name: 'Fire rune', gold: 2 }, nc: { name: 'Chaos rune', gold: 25 }, nn: { name: 'Nature rune', gold: 40 }, nl: { name: 'Law rune', gold: 50 }, nd: { name: 'Death rune', gold: 60 }, nb: { name: 'Blood rune', gold: 90 },
   he: { name: 'Herb', gold: 45 }, se: { name: 'Seeds', gold: 8 }, rr: { name: 'Red root', gold: 60 }, be: { name: 'Beer', gold: 1, heal: 1 }, go: { name: 'Gold ore', gold: 60 },
   js: { name: 'Sapphire', gold: 100 }, je: { name: 'Emerald', gold: 200 }, jr: { name: 'Ruby', gold: 400 }, jd: { name: 'Diamond', gold: 800 }, jz: { name: 'Dragon gem', gold: 4000 },
-  kh: { name: 'Half a crystal key', gold: 500, opens: 2 }, kg: { name: 'Giant’s key', gold: 200, opens: 1 }, km: { name: 'Mossy key', gold: 300, opens: 1 }, sc: { name: 'Champion’s scroll', gold: 15000 }, df: { name: 'Dragon’s face', gold: 100000 },
+  kh: { name: 'Half a crystal key', gold: 500, opens: 2 }, kg: { name: 'Giant’s key', gold: 200, opens: 1 }, km: { name: 'Mossy key', gold: 300, opens: 1 }, sc: { name: 'Champion’s scroll', gold: 15000 }, q0: { name: 'Small casket', gold: 50, opens: 1 }, q1: { name: 'Iron-bound casket', gold: 200, opens: 1 }, q2: { name: 'Captain’s casket', gold: 800, opens: 1 },
+  uk: { name: 'Pirate’s necklace', slot: 'neck', kind: 'neck', metal: 5, need: 1, att: 8, str: 9, def: 8, gold: 30000, col: '#ffb02e' }, ub: { name: 'Seven-league boots', slot: 'feet', kind: 'f', metal: 5, need: 1, att: 4, str: 5, def: 12, gold: 30000 }, uz: { name: 'Admiral’s hat', slot: 'head', kind: 'tricorn', metal: 3, need: 1, att: 5, str: 5, def: 20, gold: 60000 }, df: { name: 'Dragon’s face', gold: 100000 },
 });
 export const isGear = id => !!ITEMS[id]?.slot;
 /* Drops are [what, one in how many, least, most]. "*" means it rolls again on a shared table. Odds with a 128 in them are the wiki's own fractions. */
@@ -89,6 +90,9 @@ export function spill(f, random = Math.random) {
 }
 // What a key opens.
 export const CHESTS = {
+  q0: { name: 'the small casket', sure: [[GOLD, 400]], of: 100, l: [['g2h', 12, 1], ['g2p', 10, 1], ['g2s', 12, 1], ['js', 14, 3], ['c1', 14, 25], ['nc', 14, 25], ['ua', 6, 1], [GOLD, 14, 900], ['uk', 2, 1], ['ub', 2, 1]] },
+  q1: { name: 'the iron-bound casket', sure: [[GOLD, 2500]], of: 100, l: [['g3h', 11, 1], ['g3p', 10, 1], ['g4s', 10, 1], ['g4k', 8, 1], ['je', 14, 5], ['c2', 14, 40], ['nn', 12, 50], ['up', 6, 1], ['uk', 6, 1], ['ub', 6, 1], ['uz', 3, 1]] },
+  q2: { name: 'the captain’s casket', sure: [[GOLD, 9000], ['jr', 3]], of: 100, l: [['g5h', 12, 1], ['g5p', 9, 1], ['g5l', 11, 1], ['g5w', 11, 1], ['c3', 13, 60], ['nb', 13, 80], ['jz', 5, 1], ['g6m', 4, 1], ['g6f', 4, 1], ['uk', 6, 1], ['ub', 6, 1], ['uz', 6, 1]] },
   kh: { name: 'the crystal chest', sure: [['jz', 1]], of: 128, l: [[GOLD, 34, 2000], ['nd', 12, 50], ['jr', 12, 10], ['b3', 10, 3], ['kh', 10, 1], ['o1', 8, 150], ['c3', 8, 5], ['g4q', 2, 1], ['g5l', 1, 1], [GOLD, 31, 1000]] },
   kg: { name: 'the giant’s lockup', sure: [['bb', 1]], of: 118, l: [['g5a', 5, 1], ['g5w', 6, 1], ['g5h', 4, 1], ['g5c', 4, 1], ['g5p', 2, 1], ['g5l', 3, 1], ['g5k', 3, 1], ['g5t', 5, 1], ['nn', 10, 100], ['nl', 10, 100], ['nd', 8, 60], ['jr', 5, 5], [GOLD, 53, 8000]] },
   km: { name: 'the mossy cellar', sure: [['bb', 1]], of: 118, l: [['g5s', 5, 1], ['g5w', 5, 1], ['g5h', 5, 1], ['g5c', 5, 1], ['g5p', 3, 1], ['g5l', 5, 1], ['g5q', 5, 1], ['nb', 10, 60], ['nd', 10, 80], ['nl', 8, 100], ['jd', 5, 5], [GOLD, 52, 10000]] },

@@ -26,7 +26,7 @@ function open(g) {
 }
 function close() { live?.stop(); live = null; now = null; $('host').replaceChildren(); $('toast').hidden = true; if ($('brief').open) { $('brief').onclose = null; $('brief').close(); } $('play').hidden = true; $('menu').hidden = false; document.title = 'Six games'; marks(); scrollTo(0, menuY); }
 // The phone's back button leaves a game instead of the page.
-const go = () => { const g = GAMES.find(g => '#' + g.id === location.hash); if (g === now) return; if (live || now) close(); if (g) open(g); }; addEventListener('hashchange', go); addEventListener('popstate', go);
+const go = () => { const g = GAMES.find(g => '#' + g.id === location.hash.split('=')[0]); if (g === now) return; if (live || now) close(); if (g) open(g); }; addEventListener('hashchange', go); addEventListener('popstate', go);
 $('back').onclick = () => { if (history.state?.in) history.back(); else { history.replaceState(null, '', location.pathname + location.search); go(); } }; $('help').onclick = () => now && brief(now);
 $('games').onclick = e => { const b = e.target.closest('button'); if (!b) return; tick(); if (b.dataset.game) { history.pushState({ in: 1 }, '', '#' + GAMES[b.dataset.game].id); go(); } else { const k = b.dataset.vote; votes[k] === b.dataset.v ? delete votes[k] : votes[k] = b.dataset.v; store.set('votes3', votes); marks(); } };
 const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; document.querySelectorAll('[data-note]').forEach(t => { if (t.value) grow(t); }); $('games').addEventListener('input', e => { const t = e.target; if (!t.dataset.note) return; grow(t); notes[t.dataset.note] = t.value.trim(); store.set('notes3', notes); marks(); });
