@@ -3,7 +3,7 @@
 import { levelOf } from './rules.js';
 import { TIERS } from './tiers.js';
 import { ITEMS, FOES, foe, arms, danger, guess } from './loot.js';
-const lv = (s, k) => levelOf(s.xp[k]), pickOf = (l, random) => l[Math.floor(random() * l.length)];
+const lv = (s, k) => levelOf(s.xp[k], k), pickOf = (l, random) => l[Math.floor(random() * l.length)];
 /* Bounties: a number of one monster to beat, for marks to spend at the board. */
 export const PERKS = {
   hood: { name: 'Hunter’s hood', cost: 25, how: 'Hits a sixth harder on a bounty' }, sack: { name: 'Bigger bag', cost: 30, how: 'Four more spaces in the bag' }, purse: { name: 'Heavy purse', cost: 35, how: 'A quarter more gold from monsters' },
