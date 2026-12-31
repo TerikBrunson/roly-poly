@@ -25,8 +25,8 @@ export function ahead(k, level, all = false, foes = []) {
 export const hpAt = level => 10 + Math.floor(level * .9) + (perksAt('fight', level).hp || 0);
 /* The total of all levels, and what the harbour does for him because of it. */
 export const RANKS = [
-  { at: 60, name: 'Known on the dock', how: '2 more spaces in the bag', bag: 2 }, { at: 120, name: 'A hired hand', how: 'Somebody gathers while he works', hands: 1 }, { at: 200, name: 'Trusted', how: 'Keeps working 16 hours while you are away', hours: 4 }, { at: 300, name: 'Quicker hand', how: 'Your helper works twice as fast', hands: 1 },
-  { at: 400, name: 'Lucky coat', how: 'All rare finds turn up a tenth more often', luck: .1 }, { at: 500, name: 'Friend of the harbour', how: '4 more spaces in the bag', bag: 4 }, { at: 600, name: 'Never stops', how: 'Keeps working 24 hours while you are away', hours: 8 }, { at: 700, name: 'Whole crew', how: 'Your helper works three times as fast', hands: 1 }, { at: 800, name: 'Harbour master', how: '10% more xp in everything', xp: .1 },
+  { at: 60, name: 'Known on the dock', how: '2 more spaces in the bag', bag: 2 }, { at: 120, name: 'Good with animals', how: 'Two pets can be out fetching things', hands: 1 }, { at: 200, name: 'Trusted', how: 'Keeps working 16 hours while you are away', hours: 4 }, { at: 300, name: 'A small pack', how: 'Three pets can be out fetching things', hands: 1 },
+  { at: 400, name: 'Lucky coat', how: 'All rare finds turn up a tenth more often', luck: .1 }, { at: 500, name: 'Friend of the harbour', how: '4 more spaces in the bag', bag: 4 }, { at: 600, name: 'Never stops', how: 'Keeps working 24 hours while you are away', hours: 8 }, { at: 700, name: 'Whole crew', how: 'Four pets can be out fetching things', hands: 1 }, { at: 800, name: 'Harbour master', how: '10% more xp in everything', xp: .1 },
 ];
 export const standing = total => RANKS.reduce((a, r) => { if (total >= r.at) for (const k in a) a[k] += r[k] || 0; return a; }, { bag: 0, hands: 0, hours: 0, luck: 0, xp: 0 });
 /* What goes into each potion: herbs, and one crop. */
