@@ -36,7 +36,7 @@ export function solve(s, id) { const m = s.map; if (!m || m.steps[m.at] !== id) 
 export const mapOdds = (s, f) => (f.level < 15 ? 90 : f.level < 45 ? 70 : 55) / (has(s, 'nose') ? 2 : 1), mapTier = f => f.level < 15 ? 0 : f.level < 45 ? 1 : 2;
 /* Special attacks: half his energy for something clever, depending on what he holds. */
 export const SPECIAL = {
-  d: ['Two quick stabs', 'Hits twice'], s: ['Lucky slice', 'Hits, and heals him for half of it'], w: ['Clean cut', 'Cannot miss'], a: ['Big swing', 'Up to half as hard again'], t: ['Over the top', 'Cannot miss, and up to a quarter harder'], whip: ['Triple crack', 'Hits three times'], maul: ['Earthquake', 'Two heavy blows'], bow: ['Two on the string', 'Two sure shots'], staff: ['Big bang', 'Cannot miss, and up to half as hard again'],
+  d: ['Two quick stabs', 'Hits twice'], s: ['Lucky slice', 'Hits, and heals you for half of it'], w: ['Clean cut', 'Cannot miss'], a: ['Big swing', 'Up to half as hard again'], t: ['Over the top', 'Cannot miss, and up to a quarter harder'], whip: ['Triple crack', 'Hits three times'], maul: ['Earthquake', 'Two heavy blows'], bow: ['Two on the string', 'Two sure shots'], staff: ['Big bang', 'Cannot miss, and up to half as hard again'],
 };
 export const special = s => SPECIAL[ITEMS[s.gear.weapon]?.kind] || SPECIAL.d;
 /** Works out one special attack against odds `m` (from sums). Returns the hits and what it heals. */

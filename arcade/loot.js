@@ -87,12 +87,16 @@ export function worn(gear) { const w = { att: 0, str: 0, def: 0, spd: 4, fire: f
 export function arms(s, lvl) { const w = worn(s.gear), has = id => s.bag[id] || s.bank[id]; w.style = ITEMS[s.gear.weapon]?.style || 'sword'; if (w.style === 'bow') { w.uses = ['a5', 'a4', 'a3', 'a2', 'a1', 'a0'].find(id => has(id) && ITEMS[id].need <= lvl); if (w.uses) w.str += ITEMS[w.uses].ammo; } else if (w.style === 'magic') { w.spell = SPELLS.findLast(q => q.level <= lvl && has(q.rune)); w.uses = w.spell?.rune; } if (w.style !== 'sword' && !w.uses) { w.out = true; w.att = 0; w.str = 0; } return w; }
 /** The old game's hit sums: a roll for each side, and the better one tends to win. */
 const lands = (a, d) => a > d ? 1 - (d + 2) / (2 * (a + 1)) : a / (2 * (d + 1));
+/** How much harder you hit something that is well below you: a sixth more for each level, up to three times. It fades for monsters from level 30 and is gone at 40, so the long road to 99 stays as long. */
+export const mastery = (lvl, f) => 1 + Math.min(2, Math.max(0, lvl - (f.level ?? 99)) * .17) * Math.min(1, Math.max(0, (40 - (f.level ?? 99)) / 10));
 export function sums(lvl, w, f, b = NONE) {
   const L = lvl + 9, cool = (w.fire ? 1 : 0) + (b.fire ? 1 : 0), weak = w.style && !w.out && w.style === f.weak, far = !w.out && (w.style === 'bow' || w.style === 'magic'), top = w.spell ? w.spell.max * (1 + b.str / (lvl + 20)) + w.str / 30 : .5 + (L + b.str) * (w.str + 64) / 640;
-  return { hit: Math.min(.98, lands((L + b.att) * (w.att + 64), (f.def + 9) * ((w.spell ? f.db / 2 : f.db) + 64)) * (weak ? 1.2 : 1)), max: Math.max(1, Math.floor(top * (weak ? 1.15 : 1))), rate: 4 / w.spd, foeHit: lands((f.att + 9) * (f.ab + 64), (L + b.def) * (w.def + 64)), foeRate: 4 / f.spd * (far ? .8 : 1), burn: f.fire ? [f.fire, 10, 0][cool] : 0 }; // it has to walk up to somebody who shoots
+  return { hit: Math.min(.98, lands((L + b.att) * (w.att + 64), (f.def + 9) * ((w.spell ? f.db / 2 : f.db) + 64)) * (weak ? 1.2 : 1)), max: Math.max(1, Math.floor(top * (weak ? 1.15 : 1) * mastery(lvl, f))), rate: 4 / w.spd, foeHit: lands((f.att + 9) * (f.ab + 64), (L + b.def) * (w.def + 64)), foeRate: 4 / f.spd * (far ? .8 : 1), burn: f.fire ? [f.fire, 10, 0][cool] : 0 }; // it has to walk up to somebody who shoots
 }
 /** How a fight tends to go: ticks to win, and hit points it costs. */
 export function guess(lvl, w, f, b) { const s = sums(lvl, w, f, b), ticks = f.hp / (s.hit * s.max / 2 * s.rate), blow = s.foeHit * f.max / 2; return { ticks, cost: ticks * s.foeRate * (f.fire ? blow * 2 / 3 + s.burn / 6 : blow), worst: Math.max(f.max, f.fire ? s.burn : 0) }; }
+/** What share of the usual xp a win gives. Up to level 20 all of it; from 40 on, an easy win gives as much less as it was quicker, so xp an hour stays what it was. */
+export function lesson(lvl, w, f, b) { const m = mastery(lvl, f), k = Math.min(1, Math.max(0, (lvl - 20) / 20)); if (m === 1 || !k) return 1; const t = guess(lvl, w, f, b).ticks; return 1 - k * (1 - (t + 2) / (t * m + 2)); }
 /** 0 fine, 1 risky, 2 he will probably die. */
 export function danger(lvl, w, f, b, hp = most(lvl)) { const g = guess(lvl, w, f, b); return g.cost > hp * 1.1 || g.worst >= hp ? 2 : g.cost > hp * .5 || g.worst > hp * .6 ? 1 : 0; }
 // Suggested level: the first one where somebody in the armour of that level manages with some food.
@@ -104,11 +108,11 @@ export function spill(f, random = Math.random) {
   const out = [], table = name => { const t = TABLES[name]; let k = random() * t.of; for (const [id, w, n = 1] of t.l) { k -= w; if (k < 0) return id[0] === '*' ? table(id.slice(1)) : out.push([id, n]); } };
   for (const d of f.drops) if (random() * d.odds < 1) d.id[0] === '*' ? table(d.id.slice(1)) : out.push([d.id, d.lo + Math.floor(random() * (d.hi - d.lo + 1))]); return out;
 }
-// What a key opens.
+// What a key opens. Sure things first (gold between two amounts), then `rolls` tries at the list.
 export const CHESTS = {
-  q0: { name: 'the small casket', sure: [[GOLD, 400]], of: 100, l: [['g2h', 12, 1], ['g2p', 10, 1], ['g2s', 12, 1], ['js', 14, 3], ['c1', 14, 25], ['nc', 14, 25], ['ua', 6, 1], [GOLD, 14, 900], ['uk', 2, 1], ['ub', 2, 1]] },
-  q1: { name: 'the iron-bound casket', sure: [[GOLD, 2500]], of: 100, l: [['g3h', 11, 1], ['g3p', 10, 1], ['g4s', 10, 1], ['g4k', 8, 1], ['je', 14, 5], ['c2', 14, 40], ['nn', 12, 50], ['up', 6, 1], ['uk', 6, 1], ['ub', 6, 1], ['uz', 3, 1]] },
-  q2: { name: 'the captain’s casket', sure: [[GOLD, 9000], ['jr', 3]], of: 100, l: [['g5h', 12, 1], ['g5p', 9, 1], ['g5l', 11, 1], ['g5w', 11, 1], ['c3', 13, 60], ['nb', 13, 80], ['jz', 5, 1], ['g6m', 4, 1], ['g6f', 4, 1], ['uk', 6, 1], ['ub', 6, 1], ['uz', 6, 1]] },
+  q0: { name: 'the small casket', sure: [[GOLD, 200, 600]], rolls: 2, of: 100, l: [['g2h', 12, 1], ['g2p', 10, 1], ['g2s', 12, 1], ['js', 14, 3], ['c1', 14, 25], ['nc', 14, 25], ['ua', 6, 1], [GOLD, 14, 900], ['uk', 2, 1], ['ub', 2, 1]] },
+  q1: { name: 'the iron-bound casket', sure: [[GOLD, 1200, 3800]], rolls: 3, of: 100, l: [['g3h', 11, 1], ['g3p', 10, 1], ['g4s', 10, 1], ['g4k', 8, 1], ['je', 14, 5], ['c2', 14, 40], ['nn', 12, 50], ['up', 6, 1], ['uk', 6, 1], ['ub', 6, 1], ['uz', 3, 1]] },
+  q2: { name: 'the captain’s casket', sure: [[GOLD, 5000, 13000], ['jr', 3]], rolls: 3, of: 100, l: [['g5h', 12, 1], ['g5p', 9, 1], ['g5l', 11, 1], ['g5w', 11, 1], ['c3', 13, 60], ['nb', 13, 80], ['jz', 5, 1], ['g6m', 4, 1], ['g6f', 4, 1], ['uk', 6, 1], ['ub', 6, 1], ['uz', 6, 1]] },
   kh: { name: 'the crystal chest', sure: [['jz', 1]], of: 128, l: [[GOLD, 34, 2000], ['nd', 12, 50], ['jr', 12, 10], ['b3', 10, 3], ['kh', 10, 1], ['o1', 8, 150], ['c3', 8, 5], ['g4q', 2, 1], ['g5l', 1, 1], [GOLD, 31, 1000]] },
   kg: { name: 'the giant’s lockup', sure: [['bb', 1]], of: 118, l: [['g5a', 5, 1], ['g5w', 6, 1], ['g5h', 4, 1], ['g5c', 4, 1], ['g5p', 2, 1], ['g5l', 3, 1], ['g5k', 3, 1], ['g5t', 5, 1], ['nn', 10, 100], ['nl', 10, 100], ['nd', 8, 60], ['jr', 5, 5], [GOLD, 53, 8000]] },
   km: { name: 'the mossy cellar', sure: [['bb', 1]], of: 118, l: [['g5s', 5, 1], ['g5w', 5, 1], ['g5h', 5, 1], ['g5c', 5, 1], ['g5p', 3, 1], ['g5l', 5, 1], ['g5q', 5, 1], ['nb', 10, 60], ['nd', 10, 80], ['nl', 8, 100], ['jd', 5, 5], [GOLD, 52, 10000]] },

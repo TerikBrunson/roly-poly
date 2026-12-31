@@ -9,8 +9,8 @@ export const LOOKS = {
 };
 export const PLAIN = { name: '', she: 0, skin: 0, hair: 0, shirt: 0, legs: 0, cut: 0, beard: 0 }, MOST = 4;
 export function face(w) { const o = { ...PLAIN }; if (!w || typeof w !== 'object') return o; o.name = String(w.name || '').replace(/\s+/g, ' ').trim().slice(0, 16); o.she = w.she ? 1 : 0; for (const k in LOOKS) o[k] = clamp(Math.floor(+w[k]) || 0, 0, LOOKS[k].length - 1); return o; }
-/** The game is written about a him. This turns the words around for a her. */
-export const speak = (t, who) => who?.she ? t.replace(/\b(he|him|his|himself|He|Him|His|Himself)\b/g, w => ({ he: 'she', him: 'her', his: 'her', himself: 'herself', He: 'She', Him: 'Her', His: 'Her', Himself: 'Herself' })[w]) : t;
+/** The game is written about a "him"; on screen every one of those becomes the name. `safe` makes the name fit for a page. */
+export const speak = (t, who, safe = v => v) => t.replace(/\b(he|him|his|himself)\b/gi, w => (who?.name ? safe(who.name) : w[0] === 'H' ? 'Your hero' : 'your hero') + (/^his$/i.test(w) ? '’s' : ''));
 /* Slot 0 is where the game always saved, so nobody's old save has to move. */
 export const keyOf = i => i ? `idle-p${i}` : 'idle', current = () => { const n = store.get('idle-now', 0) | 0; return n >= 0 && n < MOST ? n : 0; };
 export const people = () => Array.from({ length: MOST }, (_, i) => ({ i, save: store.get(keyOf(i), null) })).filter(p => p.save);
