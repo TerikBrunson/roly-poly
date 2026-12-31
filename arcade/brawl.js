@@ -23,6 +23,22 @@ export function arms(strokes, type) {
   const heavy = Math.min(1, ink / 3), thrown = type === 'throw'; return { hit: Math.round(5 + heavy * 13 + Math.min(6, f.hit * .22)) * (thrown ? .8 : 1), wait: (thrown ? .62 : .4) + heavy * .42, reach, heavy, burn: f.burn, heal: f.heal, luck: f.luck, shield: f.shield };
 }
 const list = v => Array.isArray(v) ? v.filter(s => s && Array.isArray(s.pts) && s.pts.length && s.pts.every(p => Array.isArray(p) && p.length > 1 && p.every(Number.isFinite)) && s.w > 0 && typeof s.c === 'string') : [];
-export const BLANK = () => ({ body: [], eyes: [], mouth: [], gun: [], dots: [], type: 'swing', name: '', wins: 0, ink: 5.5 });
+export const BLANK = () => ({ body: [], eyes: [], mouth: [], gun: [], dots: [], type: 'swing', name: '', wins: 0, ink: 5.5, perks: [] });
 /** A saved monster, with anything broken left out. */
-export const wake = s => { const b = BLANK(); if (!s || typeof s !== 'object') return b; for (const k of ['body', 'eyes', 'mouth', 'gun']) b[k] = list(s[k]); b.dots = Array.isArray(s.dots) ? s.dots.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) : []; if (s.type === 'throw') b.type = 'throw'; b.name = String(s.name || '').slice(0, 24); b.wins = Math.max(0, s.wins | 0); b.ink = Math.max(5.5, +s.ink || 0); return b; };
+export const wake = s => { const b = BLANK(); if (!s || typeof s !== 'object') return b; for (const k of ['body', 'eyes', 'mouth', 'gun']) b[k] = list(s[k]); b.dots = Array.isArray(s.dots) ? s.dots.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) : []; if (s.type === 'throw') b.type = 'throw'; b.name = String(s.name || '').slice(0, 24); b.wins = Math.max(0, s.wins | 0); b.ink = Math.max(5.5, +s.ink || 0); b.perks = Array.isArray(s.perks) ? s.perks.filter(p => PERKS[p]) : []; return b; };
+/** What a win can earn. A monster keeps them until it loses. */
+export const PERKS = {
+  tough: { name: 'Thick outline', how: '30 more health', max: 5 }, quick: { name: 'Extra legs', how: 'Runs faster', max: 3 }, strong: { name: 'Sharp crayons', how: 'Hits a fifth harder', max: 5 },
+  spring: { name: 'Springs', how: 'Jump again in the air', max: 1 }, loud: { name: 'Megaphone', how: 'Scream fills up twice as fast', max: 2 }, spikes: { name: 'Spikes', how: 'Anything that hits you gets hurt too', max: 2 }, boots: { name: 'Big boots', how: 'Landing on heads hurts twice as much', max: 2 },
+};
+/** Three different things to choose from, never one that is already full. `r` gives numbers from 0 to 1. */
+export function offer(have, r = Math.random) { const l = Object.keys(PERKS).filter(k => have.filter(q => q === k).length < PERKS[k].max), out = []; while (out.length < 3 && l.length) out.push(l.splice(Math.floor(r() * l.length), 1)[0]); return out; }
+export const boost = have => { const n = k => have.filter(q => q === k).length; return { hp: n('tough') * 30, speed: n('quick') * 2.5, hit: 1 + n('strong') * .2, jumps: 1 + n('spring'), loud: 1 + n('loud'), spikes: n('spikes') * 8, stomp: 1 + n('boots') }; };
+export const MOVES = ['charge', 'spit', 'jump', 'dig', 'rain'];
+/** Who comes next. New opponents know one trick, later ones three, and every fifth one is a champion. */
+export function rival(wins, seed) {
+  const champ = wins % 5 === 4, n = Math.min(3, 1 + (wins > 1) + (wins > 4) + (champ ? 1 : 0)), pool = wins < 1 ? ['charge'] : wins < 3 ? MOVES.slice(0, 3) : MOVES, moves = []; for (let i = 0; moves.length < Math.min(n, pool.length); i++) { const m = pool[(seed + i) % pool.length]; if (!moves.includes(m)) moves.push(m); }
+  return { champ, moves, hp: Math.round((58 + wins * 24) * (champ ? 1.35 : 1)), hit: 8 + wins * 1.8, size: champ ? 1.3 : 1 };
+}
+/** The wall of old monsters: best first, one entry for each drawing, twelve at most. */
+export function hang(wall, m, always = false) { if (!m.body.length || m.wins < 1 && !always) return wall; const same = q => JSON.stringify(q.body[0]) === JSON.stringify(m.body[0]), old = wall.find(same), keep = old && old.wins > m.wins ? { ...m, wins: old.wins } : m; return [...wall.filter(q => !same(q)), structuredClone(keep)].sort((a, b) => b.wins - a.wins).slice(0, 12); }

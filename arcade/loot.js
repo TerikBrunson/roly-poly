@@ -1,0 +1,95 @@
+// One More Lobster's monsters, what they drop and what you can wear.
+// Hit points, levels, attack bonuses, gear numbers and drop odds follow the Old School RuneScape Wiki (read 30 Dec 2026). Names, pictures and words are our own.
+import { TIERS } from './tiers.js';
+export const METAL = ['Bronze', 'Iron', 'Steel', 'Cobalt', 'Obsidian', 'Star', 'Wyrm'], NEED = [1, 1, 5, 20, 30, 40, 60];
+export const SLOTS = { weapon: 'Weapon', shield: 'Shield', head: 'Head', body: 'Body', legs: 'Legs', feet: 'Feet', neck: 'Neck' };
+// kind: name, slot, attack by metal, strength by metal, defence by metal, speed (4 is quick, 7 slow), shop price by metal, bars to make one
+const KIND = {
+  d: ['dagger', 'weapon', [4, 5, 8, 11, 15, 25, 40], [3, 4, 7, 10, 14, 24, 40], 0, 4, [10, 35, 125, 325, 800, 8000, 30000], 1],
+  s: ['curved sword', 'weapon', [7, 10, 15, 21, 29, 45, 67], [6, 9, 14, 20, 28, 44, 66], 0, 4, [32, 112, 400, 1040, 2560, 25600, 100000], 2],
+  w: ['longsword', 'weapon', [5, 8, 14, 20, 29, 47, 69], [7, 10, 16, 22, 31, 49, 71], 0, 5, [40, 140, 500, 1300, 3200, 32000, 100000], 2],
+  a: ['battleaxe', 'weapon', [6, 8, 16, 22, 31, 48, 70], [9, 13, 20, 29, 41, 64, 85], 0, 6, [52, 182, 650, 1690, 4160, 41600, 200000], 3],
+  t: ['two-handed sword', 'weapon', [9, 13, 21, 30, 43, 69, 92], [10, 14, 22, 31, 44, 70, 93], 0, 7, [80, 280, 1000, 2600, 6400, 64000, 220000], 3],
+  m: ['half helm', 'head', 0, 0, [4, 5, 8, 11, 15, 23, 35], 0, [24, 84, 300, 780, 1920, 19200, 100000], 1],
+  h: ['full helm', 'head', 0, 0, [5, 7, 10, 14, 21, 32, 48], 0, [44, 154, 550, 1430, 3520, 35200, 150000], 2],
+  q: ['square shield', 'shield', 0, 0, [6, 9, 13, 19, 26, 40, 52], 0, [48, 168, 600, 1560, 3840, 38400, 500000], 2],
+  k: ['tall shield', 'shield', 0, 0, [7, 10, 15, 22, 31, 48, 60], 0, [68, 238, 850, 2210, 5440, 54400, 1600000], 3],
+  c: ['chainmail', 'body', 0, 0, [11, 15, 25, 35, 50, 72, 93], 0, [60, 210, 750, 1950, 4800, 50000, 250000], 3],
+  p: ['breastplate', 'body', 0, 0, [14, 20, 31, 44, 63, 80, 107], 0, [160, 560, 2000, 5200, 16640, 65000, 2000000], 5],
+  l: ['leg plates', 'legs', 0, 0, [7, 10, 16, 22, 31, 49, 66], 0, [80, 280, 1000, 2600, 6400, 64000, 270000], 3],
+  f: ['boots', 'feet', 0, [0, 0, 0, 0, 1, 2, 4], [2, 3, 6, 9, 11, 13, 17], 0, [24, 84, 300, 780, 1920, 12500, 20000], 0],
+};
+const HEAL = { c: [3, 7, 12, 20], h: [2, 5, 9, 15] }, GOODS = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm' };
+/** Everything that can sit in the bag or the bank, by id. */
+export const ITEMS = {};
+for (const [c, k] of Object.entries(GOODS)) TIERS[k].forEach((t, i) => { ITEMS[c + i] = { name: c === 'r' ? `Raw ${t[0].toLowerCase()}` : c === 'c' ? `Cooked ${t[0].toLowerCase()}` : t[0], gold: t[3], heal: HEAL[c]?.[i] || 0 }; });
+for (const [k, [name, slot, att, str, def, spd, val, bars]] of Object.entries(KIND)) METAL.forEach((m, i) => { ITEMS[`g${i}${k}`] = { name: `${m} ${name}`, slot, metal: i, kind: k, need: NEED[i], att: att ? att[i] : 0, str: str ? str[i] : 0, def: def ? def[i] : k === 's' || k === 'w' ? 1 : 0, spd, two: k === 't', bars, gold: Math.max(1, Math.round(val[i] * .4)) }; });
+Object.assign(ITEMS, {
+  uw: { name: 'Nightwhip', slot: 'weapon', kind: 'whip', metal: 6, need: 70, att: 82, str: 82, def: 0, spd: 4, gold: 48000 }, um: { name: 'Stone maul', slot: 'weapon', kind: 'maul', metal: 4, need: 50, att: 81, str: 79, def: 0, spd: 7, two: true, gold: 20000 },
+  ud: { name: 'Fireproof shield', slot: 'shield', kind: 'fire', metal: 6, need: 1, att: 0, str: 0, def: 9, fire: 1, gold: 10 }, uf: { name: 'Dragonface shield', slot: 'shield', kind: 'face', metal: 6, need: 75, att: 0, str: 7, def: 75, fire: 1, gold: 800000 },
+  ua: { name: 'Strong necklace', slot: 'neck', kind: 'neck', metal: 5, need: 1, att: 0, str: 10, def: 0, gold: 800, col: '#ff4a5a' }, up: { name: 'Power necklace', slot: 'neck', kind: 'neck', metal: 5, need: 1, att: 6, str: 6, def: 6, gold: 1400, col: '#e8f4ff' }, ug: { name: 'Glory necklace', slot: 'neck', kind: 'neck', metal: 5, need: 1, att: 10, str: 6, def: 3, gold: 7000, col: '#c07aff' },
+  bn: { name: 'Bones', gold: 2 }, bb: { name: 'Big bones', gold: 10 }, db: { name: 'Dragon bones', gold: 90 }, as: { name: 'Demon ash', gold: 25 }, lb: { name: 'Long bone', gold: 400 }, cb: { name: 'Curved bone', gold: 6000 },
+  mt: { name: 'Raw meat', gold: 2, cooks: 'cm' }, cm: { name: 'Roast meat', gold: 4, heal: 3 }, fe: { name: 'Feathers', gold: 1 }, hi: { name: 'Cowhide', gold: 15 }, hg: { name: 'Green dragon skin', gold: 120 }, hu: { name: 'Blue dragon skin', gold: 160 }, hk: { name: 'Black dragon skin', gold: 260 },
+  na: { name: 'Air rune', gold: 2 }, nw: { name: 'Water rune', gold: 2 }, ne: { name: 'Earth rune', gold: 2 }, nf: { name: 'Fire rune', gold: 2 }, nc: { name: 'Chaos rune', gold: 25 }, nn: { name: 'Nature rune', gold: 40 }, nl: { name: 'Law rune', gold: 50 }, nd: { name: 'Death rune', gold: 60 }, nb: { name: 'Blood rune', gold: 90 },
+  he: { name: 'Herb', gold: 45 }, se: { name: 'Seeds', gold: 8 }, rr: { name: 'Red root', gold: 60 }, be: { name: 'Beer', gold: 1, heal: 1 }, go: { name: 'Gold ore', gold: 60 },
+  js: { name: 'Sapphire', gold: 100 }, je: { name: 'Emerald', gold: 200 }, jr: { name: 'Ruby', gold: 400 }, jd: { name: 'Diamond', gold: 800 }, jz: { name: 'Dragon gem', gold: 4000 },
+  kh: { name: 'Half a crystal key', gold: 500, opens: 2 }, kg: { name: 'Giant’s key', gold: 200, opens: 1 }, km: { name: 'Mossy key', gold: 300, opens: 1 }, sc: { name: 'Champion’s scroll', gold: 15000 }, df: { name: 'Dragon’s face', gold: 100000 },
+});
+export const isGear = id => !!ITEMS[id]?.slot;
+/* Drops are [what, one in how many, least, most]. "*" means it rolls again on a shared table. Odds with a 128 in them are the wiki's own fractions. */
+const o = n => 128 / n, GOLD = 'gold';
+const giants = [['lb', 400], ['cb', 5012], ['sc', 5000]], demon = [['g2w', o(4)], ['g2a', o(3)], ['g3k', 128], ['g5m', 128], ['g5c', 128], ['na', o(8), 50, 50], ['nc', o(7), 10, 10], ['nb', o(4), 7, 7], ['nl', 128, 3, 3]], drake = [['g2l', o(4)], ['g2a', o(3)], ['g3k', 128], ['g4h', 128], ['g5d', 128], ['nw', o(8), 75, 75], ['nn', o(5), 15, 15], ['nl', o(3), 3, 3], ['nf', 128, 37, 37], ['he', o(15)], [GOLD, o(70), 11, 200], ['c1', o(3)], ['*gem', o(5)]];
+export const TABLES = {
+  gem: { name: 'Gem table', of: 128, l: [['js', 32], ['je', 16], ['jr', 8], ['jd', 2], ['kh', 2], ['*mega', 1]] }, // anything left over is nothing
+  rare: { name: 'Rare table', of: 128, l: [['nn', 3, 67], ['nd', 2, 45], ['nl', 2, 45], ['g5t', 3], ['g5a', 3], ['g5q', 2], ['g6m', 1], ['g5k', 1], [GOLD, 21, 3000], ['kh', 40], ['b3', 5], ['jz', 2], ['*gem', 20], ['*mega', 15]] },
+  mega: { name: 'Mega-rare table', of: 128, l: [['g5w', 8], ['g6q', 4], ['g6w', 3]] },
+};
+// id, name, their combat level there, hit points, biggest hit, attack, defence, attack bonus, defence bonus, speed, picture
+export const FOES = [
+  ['chicken', 'Chicken', 1, 3, 1, 1, 1, -47, -42, 4, [['bn', 1], ['mt', 1], ['fe', 2, 5, 5], ['fe', 4, 15, 15]]],
+  ['cow', 'Cow', 2, 8, 1, 1, 1, -15, -21, 4, [['bn', 1], ['mt', 1], ['hi', 1]]],
+  ['rat', 'Giant rat', 3, 5, 1, 2, 2, 0, 0, 4, [['bn', 1], ['mt', 1]]],
+  ['goblin', 'Cave goblin', 5, 12, 2, 3, 4, 0, 0, 4, [['bn', 1], ['g0q', o(3)], ['g0s', 128], ['g0d', o(9)], ['nw', o(6), 6, 6], ['ne', o(3), 4, 4], ['nc', 128], ['nn', 128], ['he', o(2)], [GOLD, o(54), 5, 24], ['be', o(2)], ['sc', 5000]]],
+  ['skeleton', 'Skeleton', 21, 24, 3, 17, 17, 0, 5, 4, [['bn', 1], ['g1m', o(6)], ['g1w', o(4)], ['g1s', 128], ['na', o(3), 12, 15], ['nw', o(3), 9, 9], ['nc', o(3), 5, 5], ['nl', o(2), 2, 2], ['he', o(20)], [GOLD, o(86), 5, 65], ['b0', o(5)], ['*gem', o(2)], ['sc', 5000]]],
+  ['guard', 'Guard', 21, 22, 3, 19, 14, 4, 25, 4, [['bn', 1], ['g1d', o(6)], ['na', o(2), 6, 6], ['ne', o(2), 3, 3], ['nf', o(2), 2, 2], ['nb', 128], ['nc', 128], ['nn', 128], ['se', o(18), 1, 4], [GOLD, o(80), 1, 30], ['o1', 128]]],
+  ['hill', 'Hill giant', 28, 35, 4, 18, 26, 18, 0, 6, [['bb', 1], ['g1d', o(4)], ['g1m', o(5)], ['g1h', o(5)], ['g1k', o(3)], ['g2s', o(2)], ['g2w', o(2)], ['nf', o(3), 15, 15], ['nw', o(3), 7, 7], ['nl', o(3), 2, 2], ['nn', o(2), 6, 6], ['nc', 128, 2, 2], ['nd', 128, 2, 2], ['he', o(7)], ['se', o(18), 1, 4], ['rr', o(11)], ['be', o(6)], [GOLD, o(65), 5, 88], ['*gem', o(3)], ['kg', 128], ...giants]],
+  ['moss', 'Moss giant', 42, 60, 6, 30, 30, 33, 0, 6, [['bb', 1], ['g2q', o(5)], ['g2m', o(2)], ['g2k', 128], ['g3d', o(4)], ['nl', o(4), 3, 3], ['na', o(3), 18, 18], ['ne', o(3), 27, 27], ['nc', o(3), 7, 7], ['nn', o(3), 6, 6], ['nd', 128, 3, 3], ['nb', 128], ['he', o(5)], ['se', o(35), 1, 4], [GOLD, o(82), 2, 119], [GOLD, o(2), 300, 300], ['b1', o(6)], ['*gem', o(4)], ['km', 150], ...giants]],
+  ['ice', 'Ice giant', 53, 70, 7, 40, 40, 29, 3, 5, [['bb', 1], ['g1t', o(5)], ['g2k', o(5)], ['g1l', 128], ['g2d', o(4)], ['g3q', 128], ['nn', o(4), 6, 6], ['nl', o(2), 3, 3], ['nw', 128, 12, 12], ['nd', 128, 3, 3], ['nb', 128, 2, 2], ['se', o(8), 1, 4], [GOLD, o(75), 5, 196], [GOLD, o(2), 400, 400], ['o2', 128], ['*gem', o(4)], ...giants]],
+  ['lesser', 'Lesser demon', 82, 79, 8, 68, 71, 0, 0, 4, [['as', 1], ['g2h', o(4)], ['g2s', o(3)], ['g3q', 128], ['g3c', 128], ['g5m', 128], ['nf', o(8), 60, 60], ['nc', o(5), 12, 12], ['nd', o(3), 3, 3], ['he', 128], [GOLD, o(87), 10, 200], [GOLD, 128, 450, 450], ['go', o(2)], ['*gem', o(4)], ['sc', 5000]]],
+  ['green', 'Green dragon', 79, 75, 8, 68, 68, 0, 40, 4, [['db', 1], ['hg', 1], ...drake], 50],
+  ['fire', 'Fire giant', 86, 111, 11, 65, 65, 29, 3, 5, [['bb', 1], ['g3q', o(2)], ['g5s', 128], ['nf', o(10), 150, 150], ['nc', o(7), 5, 5], ['nb', o(4), 5, 5], ['nl', 128, 2, 2], ['he', o(19)], [GOLD, o(54), 15, 60], [GOLD, o(2), 300, 300], ['c2', o(3)], ['b1', o(2)], ['*rare', 128], ['*gem', o(11)], ...giants]],
+  ['dust', 'Dust imp', 93, 105, 8, 105, 40, 0, 0, 4, [['bn', 1], ['g5d', o(2)], ['g6d', 128], ['g6c', 32768], ['ne', o(10), 300, 300], ['nf', o(10), 300, 300], ['nc', o(7), 65, 65], ['he', o(19)], [GOLD, o(28), 2000, 4000], ['b2', o(3), 10, 10], ['*gem', o(11)]]],
+  ['blue', 'Blue dragon', 111, 105, 10, 95, 95, 0, 70, 4, [['db', 1], ['hu', 1], ...drake], 50],
+  ['gargoyle', 'Gargoyle', 111, 105, 11, 75, 107, 0, 60, 4, [['um', 256], ['g4l', o(4)], ['g5h', o(3)], ['g5t', o(2)], ['g4f', 128], ['g5a', 128], ['g5l', 128], ['nf', o(16), 75, 150], ['nc', o(8), 30, 30], ['nd', o(5), 15, 15], ['go', o(10), 10, 20], ['b1', o(6), 15, 15], ['b2', o(2), 15, 15], ['o3', o(2)], [GOLD, o(48), 400, 1000], [GOLD, o(5), 10000, 10000], ['*gem', o(5)]]],
+  ['mage', 'War mage', 121, 75, 19, 80, 61, 0, 0, 4, [['g6f', 128], ['na', o(11), 30, 50], ['nw', o(15), 15, 50], ['nf', o(2), 65, 65], ['nc', o(19), 10, 25], ['nd', o(8), 15, 15], ['nn', o(11), 18, 25], ['nl', o(2), 15, 15], ['nb', o(2), 10, 10], ['*gem', o(2)]]],
+  ['blink', 'Night stalker', 124, 150, 8, 97, 135, 0, 20, 4, [['as', 1], ['uw', 512], ...demon, ['he', o(19)], [GOLD, o(57), 30, 220], [GOLD, 128, 460, 460], ['c2', o(2)], ['b2', o(2), 2, 2], ['*rare', o(2)], ['*gem', o(5)]]],
+  ['demon', 'Black demon', 172, 157, 16, 145, 152, 0, 0, 4, [['as', 1], ...demon, ['he', o(23)], [GOLD, o(59), 30, 220], [GOLD, 128, 460, 460], ['c2', o(3)], ['b2', o(2), 2, 2], ['*rare', 128], ['*gem', o(5)]]],
+  ['black', 'Black dragon', 227, 190, 21, 200, 200, 0, 70, 4, [['db', 1], ['hk', 1], ['g3t', o(4)], ['g3a', o(3)], ['g3k', 128], ['g4p', 128], ['g5w', 128], ['nf', o(8), 50, 50], ['nb', o(3), 15, 15], ['nl', o(5), 10, 10], ['na', 128, 75, 75], [GOLD, o(50), 196, 330], [GOLD, 128, 690, 690], ['b2', o(3), 2, 2], ['*rare', o(2)], ['*gem', o(3)], ['df', 10000]], 50],
+  ['steel', 'Steel dragon', 246, 210, 22, 215, 215, 0, 70, 4, [['db', 1], ['b1', 1, 5, 5], ['g6l', 256], ['g4k', o(2)], ['g5h', 128], ['g5d', o(4)], ['nb', o(19), 20, 20], [GOLD, o(22), 470, 650], ['b3', o(3)], ['*rare', o(4)], ['*gem', o(4)], ['df', 10000]], 50],
+  ['three', 'Three-headed dragon', 276, 240, 25, 240, 240, 0, 90, 4, [['db', 1], ['hk', 1, 2, 2], ['g5w', o(10)], ['g4p', o(9)], ['g4k', o(3)], ['g6m', 128], ['nf', o(5), 300, 300], ['na', o(10), 300, 300], ['nl', o(5), 30, 30], ['nb', o(5), 30, 30], ['l3', o(10), 150, 150], ['b2', o(5), 6, 6], ['b3', o(3)], ['go', o(2), 100, 100], ['up', o(7)], ['c3', o(4), 4, 4], ['*rare', o(8)], ['*gem', o(2)], ['df', 5000]], 65],
+].map(([id, name, cb, hp, max, att, def, ab, db, spd, drops, fire = 0], i) => ({ i, id, name, cb, hp, max, att, def, ab, db, spd, fire, drops: drops.map(([what, odds, lo = 1, hi = lo]) => ({ id: what, odds, lo, hi })) }));
+export const foe = id => FOES.find(f => f.id === id), most = lvl => 10 + Math.floor(lvl * .9);
+/** Adds up everything worn. */
+export function worn(gear) { const w = { att: 0, str: 0, def: 0, spd: 4, fire: false }; for (const id of Object.values(gear)) { const q = ITEMS[id]; if (!q) continue; w.att += q.att; w.str += q.str; w.def += q.def; if (q.slot === 'weapon') w.spd = q.spd; if (q.fire) w.fire = true; } return w; }
+/** The old game's hit sums: a roll for each side, and the better one tends to win. */
+const lands = (a, d) => a > d ? 1 - (d + 2) / (2 * (a + 1)) : a / (2 * (d + 1));
+export function sums(lvl, w, f) { const L = lvl + 9; return { hit: lands(L * (w.att + 64), (f.def + 9) * (f.db + 64)), max: Math.max(1, Math.floor(.5 + L * (w.str + 64) / 640)), rate: 4 / w.spd, foeHit: lands((f.att + 9) * (f.ab + 64), L * (w.def + 64)), foeRate: 4 / f.spd, burn: w.fire ? 10 : f.fire }; }
+/** How a fight tends to go: ticks to win, and hit points it costs. */
+export function guess(lvl, w, f) { const s = sums(lvl, w, f), ticks = f.hp / (s.hit * s.max / 2 * s.rate), blow = s.foeHit * f.max / 2; return { ticks, cost: ticks * s.foeRate * (f.fire ? blow * 2 / 3 + s.burn / 6 : blow), worst: Math.max(f.max, f.fire ? s.burn : 0) }; }
+/** 0 fine, 1 risky, 2 he will probably die. */
+export function danger(lvl, w, f, hp = most(lvl)) { const g = guess(lvl, w, f); return g.cost > hp * 1.1 || g.worst >= hp ? 2 : g.cost > hp * .5 || g.worst > hp * .6 ? 1 : 0; }
+// Suggested level: the first one where somebody in the armour of that level manages with some food.
+const plain = l => { const m = NEED.reduce((a, n, i) => l >= n ? i : a, 0); return ['s', 'h', 'p', 'l', 'k'].map(k => `g${m}${k}`); };
+for (const f of FOES) { f.level = 99; for (let l = 1; l < 100; l++) { const kit = plain(l); if (f.fire) kit[4] = 'ud'; const g = guess(l, worn(kit), f); if (g.cost <= most(l) * (f.fire ? 2.4 : .8) && g.worst < most(l) * .6 && g.ticks < 90) { f.level = l; break; } }
+FOES.sort((a, b) => a.level - b.level || a.cb - b.cb).forEach((f, i) => { f.i = i; }); }
+/** What one win leaves on the ground: a list of [id, how many]. "gold" is coins. */
+export function spill(f, random = Math.random) {
+  const out = [], table = name => { const t = TABLES[name]; let k = random() * t.of; for (const [id, w, n = 1] of t.l) { k -= w; if (k < 0) return id[0] === '*' ? table(id.slice(1)) : out.push([id, n]); } };
+  for (const d of f.drops) if (random() * d.odds < 1) d.id[0] === '*' ? table(d.id.slice(1)) : out.push([d.id, d.lo + Math.floor(random() * (d.hi - d.lo + 1))]); return out;
+}
+// What a key opens.
+export const CHESTS = {
+  kh: { name: 'the crystal chest', sure: [['jz', 1]], of: 128, l: [[GOLD, 34, 2000], ['nd', 12, 50], ['jr', 12, 10], ['b3', 10, 3], ['kh', 10, 1], ['o1', 8, 150], ['c3', 8, 5], ['g4q', 2, 1], ['g5l', 1, 1], [GOLD, 31, 1000]] },
+  kg: { name: 'the giant’s lockup', sure: [['bb', 1]], of: 118, l: [['g5a', 5, 1], ['g5w', 6, 1], ['g5h', 4, 1], ['g5c', 4, 1], ['g5p', 2, 1], ['g5l', 3, 1], ['g5k', 3, 1], ['g5t', 5, 1], ['nn', 10, 100], ['nl', 10, 100], ['nd', 8, 60], ['jr', 5, 5], [GOLD, 53, 8000]] },
+  km: { name: 'the mossy cellar', sure: [['bb', 1]], of: 118, l: [['g5s', 5, 1], ['g5w', 5, 1], ['g5h', 5, 1], ['g5c', 5, 1], ['g5p', 3, 1], ['g5l', 5, 1], ['g5q', 5, 1], ['nb', 10, 60], ['nd', 10, 80], ['nl', 8, 100], ['jd', 5, 5], [GOLD, 52, 10000]] },
+};

@@ -5,11 +5,12 @@ import { turn } from './rules.js';
 const S = { one: [[0, 0]], tall2: [[0, 0], [0, 1]], wide2: [[0, 0], [1, 0]], tall3: [[0, 0], [0, 1], [0, 2]], wide3: [[0, 0], [1, 0], [2, 0]], tall4: [[0, 0], [0, 1], [0, 2], [0, 3]], wide4: [[0, 0], [1, 0], [2, 0], [3, 0]], block: [[0, 0], [1, 0], [0, 1], [1, 1]], hat: [[1, 0], [0, 1], [1, 1], [2, 1]], tee: [[0, 0], [1, 0], [2, 0], [1, 1]], boot: [[0, 0], [0, 1], [0, 2], [1, 2]], chair: [[0, 0], [0, 1], [1, 1], [0, 2], [1, 2]] };
 export const THINGS = [
   ['mug', 'Cursed mug', S.one], ['duck', 'Rubber duck', S.one], ['clock', 'Alarm clock', S.one], ['snow', 'Snow globe', S.one, 'glass'], ['kettle', 'Kettlebell', S.one, 'heavy'],
-  ['gnome', 'Garden gnome', S.tall2], ['vase', 'Glass vase', S.tall2, 'glass'], ['pin', 'Bowling pin', S.tall2], ['pad', 'Game controller', S.wide2], ['toaster', 'Toaster', S.wide2],
-  ['uke', 'Ukulele', S.tall3], ['roller', 'Rolling pin', S.tall3], ['skate', 'Skateboard', S.wide3], ['bell', 'Dumbbell', S.wide3, 'heavy'], ['dog', 'Sausage dog plush', S.wide3],
-  ['bat', 'Baseball bat', S.tall4], ['croc', 'Rubber crocodile', S.wide4], ['boomerang', 'Boomerang', [[0, 0], [1, 0], [0, 1]]], ['quad', 'Roller skate', [[0, 0], [0, 1], [1, 1]]],
+  ['gnome', 'Garden gnome', S.tall2], ['vase', 'Glass vase', S.tall2, 'glass'], ['pin', 'Bowling pin', S.tall2], ['pad', 'Game controller', [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]], ['toaster', 'Toaster', S.wide2],
+  ['uke', 'Ukulele', S.tall3], ['roller', 'Rolling pin', S.tall3], ['skate', 'Skateboard', S.wide3], ['bell', 'Dumbbell', S.wide3, 'heavy'], ['dog', 'Sausage dog plush', [[2, 0], [0, 1], [1, 1], [2, 1]]],
+  ['bat', 'Baseball bat', S.tall4], ['croc', 'Rubber crocodile', [[0, 0], [0, 1], [1, 1], [2, 1], [3, 1]]], ['boomerang', 'Boomerang', [[0, 0], [1, 0], [0, 1]]], ['quad', 'Roller skate', [[0, 0], [0, 1], [1, 1]]],
   ['tv', 'Old TV', S.block], ['bear', 'Teddy bear', S.block], ['globe', 'Globe', S.block], ['teapot', 'Teapot', S.hat], ['sombrero', 'Sombrero', S.hat], ['anvil', 'Anvil', S.tee, 'heavy'], ['plane', 'Toy plane', S.tee],
-  ['cowboy', 'Cowboy boot', S.boot], ['snake', 'Rubber snake', [[1, 0], [2, 0], [0, 1], [1, 1]]], ['phones', 'Headphones', [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]], ['sax', 'Saxophone', S.chair], ['chair', 'Tiny chair', S.chair], ['pan', 'Frying pan', [[0, 0], [1, 0], [0, 1], [1, 1], [1, 2]]],
+  ['cowboy', 'Cowboy boot', S.boot], ['snake', 'Rubber snake', [[1, 0], [2, 0], [1, 1], [0, 2], [1, 2]]], ['phones', 'Headphones', [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]], ['sax', 'Saxophone', [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2], [1, 3], [2, 3]]], ['chair', 'Tiny chair', S.chair], ['pan', 'Frying pan', [[0, 0], [1, 0], [0, 1], [1, 1], [1, 2]]],
+  ['umbrella', 'Umbrella', [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]]], ['cane', 'Giant candy cane', [[0, 0], [1, 0], [1, 1], [1, 2]]], ['moon', 'Moon lamp', [[0, 0], [1, 0], [0, 1], [0, 2], [1, 2]], 'glass'], ['ring', 'Life ring', [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2]]], ['cactus', 'Cactus', [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]],
 ].map(([id, name, cells, kind]) => ({ id, name, cells, kind }));
 export const mirror = cells => { const w = Math.max(...cells.map(c => c[0])); return cells.map(([a, b]) => [w - a, b]); };
 /** Every way to lay a thing down: which way round, and mirrored or not. */
