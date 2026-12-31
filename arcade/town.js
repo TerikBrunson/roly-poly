@@ -2,7 +2,7 @@
 // The ideas come from reading the Old School RuneScape Wiki (slayer tasks, clue scrolls, special attacks, random events, diaries). Words, names and sums are our own.
 import { levelOf } from './rules.js';
 import { TIERS } from './tiers.js';
-import { ITEMS, FOES, foe, worn, danger, guess } from './loot.js';
+import { ITEMS, FOES, foe, arms, danger, guess } from './loot.js';
 const lv = (s, k) => levelOf(s.xp[k]), pickOf = (l, random) => l[Math.floor(random() * l.length)];
 /* Bounties: a number of one monster to beat, for marks to spend at the board. */
 export const PERKS = {
@@ -12,7 +12,7 @@ export const PERKS = {
 export const has = (s, k) => !!s.perks?.[k], HUGE = 60, SKIP = 3;
 /** Somebody he can beat without much risk, and not the one he just did. */
 export function bounty(s, random = Math.random) {
-  const l = lv(s, 'fight'), w = worn(s.gear), ok = FOES.filter(f => danger(l, w, f) < 2 && guess(l, w, f).ticks < 90), near = ok.slice(-6).filter(f => f.id !== s.bounty?.foe), f = pickOf(near.length ? near : ok.length ? ok : [FOES[0]], random);
+  const l = lv(s, 'fight'), w = arms(s, l), ok = FOES.filter(f => danger(l, w, f) < 2 && guess(l, w, f).ticks < 90), near = ok.slice(-6).filter(f => f.id !== s.bounty?.foe), f = pickOf(near.length ? near : ok.length ? ok : [FOES[0]], random);
   const n = Math.max(12, Math.min(60, Math.round(700 / Math.max(8, guess(l, w, f).ticks)) + Math.floor(random() * 9))); s.bounty = { foe: f.id, n, left: n }; return s.bounty;
 }
 /** What finishing one pays: more for tougher monsters, and extra every fifth in a row. */
@@ -27,7 +27,7 @@ const RIDDLES = [
   { l2: 'It weeps by the water and will not say why.', r2: 'Red coat, two knives, walks sideways out of an argument.', c2: 'One more. You know the one. Hot.', o2: 'As blue as the sky and three times heavier.', b2: 'The heavy sky, hammered flat.', h2: 'Cut a face in it and people leave sweets.', 'F:moss': 'He sat still for so long that things grew on him.', 'F:ice': 'A cold welcome from a very tall gentleman.', 'F:lesser': 'Not the great one. He is sensitive about it.', 'F:fire': 'Tall, warm, and no good around curtains.', 'F:green': 'Scales the colour of grass and a breath you will remember.', 'S:2': 'He is paid to catch thieves. Embarrass him.' },
 ];
 export const TIER = ['Smudged map', 'Torn map', 'Burnt map'], STEPS = [3, 4, 5];
-const can = (s, id) => { const k = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm', S: 'steal' }[id[0]]; if (id[0] === 'F') return danger(lv(s, 'fight'), worn(s.gear), foe(id.slice(2))) < 2; return lv(s, k) >= TIERS[k][+id.at(-1)][1]; };
+const can = (s, id) => { const k = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm', S: 'steal' }[id[0]]; if (id[0] === 'F') return danger(lv(s, 'fight'), arms(s, lv(s, 'fight')), foe(id.slice(2))) < 2; return lv(s, k) >= TIERS[k][+id.at(-1)][1]; };
 export const riddle = id => RIDDLES.find(r => r[id])?.[id];
 /** Draws up a map. Only asks for things he is able to do today. */
 export function chart(s, tier, random = Math.random) { const steps = []; for (let t = tier; t >= 0 && steps.length < STEPS[tier]; t--) { const l = Object.keys(RIDDLES[t]).filter(id => can(s, id)); while (l.length && steps.length < STEPS[tier]) steps.push(l.splice(Math.floor(random() * l.length), 1)[0]); } s.map = { tier, steps, at: 0 }; return s.map; }
@@ -36,13 +36,13 @@ export function solve(s, id) { const m = s.map; if (!m || m.steps[m.at] !== id) 
 export const mapOdds = (s, f) => (f.level < 15 ? 90 : f.level < 45 ? 70 : 55) / (has(s, 'nose') ? 2 : 1), mapTier = f => f.level < 15 ? 0 : f.level < 45 ? 1 : 2;
 /* Special attacks: half his energy for something clever, depending on what he holds. */
 export const SPECIAL = {
-  d: ['Two quick stabs', 'Hits twice'], s: ['Lucky slice', 'Hits, and heals him for half of it'], w: ['Clean cut', 'Cannot miss'], a: ['Big swing', 'Up to half as hard again'], t: ['Over the top', 'Cannot miss, and up to a quarter harder'], whip: ['Triple crack', 'Hits three times'], maul: ['Earthquake', 'Two heavy blows'],
+  d: ['Two quick stabs', 'Hits twice'], s: ['Lucky slice', 'Hits, and heals him for half of it'], w: ['Clean cut', 'Cannot miss'], a: ['Big swing', 'Up to half as hard again'], t: ['Over the top', 'Cannot miss, and up to a quarter harder'], whip: ['Triple crack', 'Hits three times'], maul: ['Earthquake', 'Two heavy blows'], bow: ['Two on the string', 'Two sure shots'], staff: ['Big bang', 'Cannot miss, and up to half as hard again'],
 };
 export const special = s => SPECIAL[ITEMS[s.gear.weapon]?.kind] || SPECIAL.d;
 /** Works out one special attack against odds `m` (from sums). Returns the hits and what it heals. */
 export function strike(s, m, random = Math.random) {
   const k = ITEMS[s.gear.weapon]?.kind, roll = (times = 1, sure = false) => sure || random() < Math.min(.97, m.hit * 1.4) ? Math.max(1, Math.round((.25 + random() * .75) * m.max * times)) : 0;
-  const hits = k === 's' ? [roll(1.1)] : k === 'w' ? [roll(1.15, true)] : k === 'a' ? [roll(1.5)] : k === 't' ? [roll(1.25, true)] : k === 'whip' ? [roll(.8), roll(.8), roll(.8)] : k === 'maul' ? [roll(1.1), roll(1.1)] : [roll(), roll()]; return { hits, heal: k === 's' ? Math.ceil(hits[0] / 2) : 0 };
+  const hits = k === 's' ? [roll(1.1)] : k === 'w' ? [roll(1.15, true)] : k === 'a' ? [roll(1.5)] : k === 't' ? [roll(1.25, true)] : k === 'bow' ? [roll(.9, true), roll(.9, true)] : k === 'staff' ? [roll(1.5, true)] : k === 'whip' ? [roll(.8), roll(.8), roll(.8)] : k === 'maul' ? [roll(1.1), roll(1.1)] : [roll(), roll()]; return { hits, heal: k === 's' ? Math.ceil(hits[0] / 2) : 0 };
 }
 /* Deeds: a list to tick off. Every six give 2% more xp in everything. */
 const n = v => Number(v) || 0, all = o => Object.values(o).reduce((a, b) => a + n(b), 0), top = s => Math.max(...Object.keys(s.xp).map(k => lv(s, k))), low = s => Math.min(...Object.keys(s.xp).map(k => lv(s, k)));
