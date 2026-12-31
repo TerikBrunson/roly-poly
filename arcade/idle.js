@@ -137,6 +137,10 @@ export function recipe(id, thrift = 0) { const q = ITEMS[id], x = { ud: [{}, 500
 export function make(s, id) { const r = recipe(id, perks(s, 'smith').thrift); if (!r || lv(s, 'smith') < r.level || s.gold < r.gold || Object.entries(r.needs).some(([k, n]) => have(s, k) < n)) return false; for (const k in r.needs) take(s, k, r.needs[k]); s.gold -= r.gold; keep(s, id); return true; }
 /** Uses a key (or two halves of one) and tips out what was inside. */
 export function unlock(s, id, random = Math.random) { const c = CHESTS[id], n = ITEMS[id]?.opens; if (!c || have(s, id) < n) return null; take(s, id, n); const out = c.sure.map(q => [...q]); let k = random() * c.of; for (const [what, w, many] of c.l) if ((k -= w) < 0) { out.push([what, many]); break; } for (const [what, many] of out) if (what === 'gold') s.gold += many; else { keep(s, what, many); s.met[what] = 1; } return out; }
+/** The dock shop: plain things for somebody starting out. The best piece of each metal has to be made or won. */
+export const SHOP = { gear: [0, 1, 2, 3].map(m => [...'dwmqc'].map(k => `g${m}${k}`)), goods: ['cm', 'be', 'c0', 'c1', 'l0', 'he'] };
+export const price = id => Math.ceil(ITEMS[id].gold * (ITEMS[id].slot ? 2.5 : 3)) + 1;
+export function buy(s, id, n = 1) { if (!(n >= 1) || !SHOP.goods.includes(id) && !SHOP.gear.flat().includes(id) || s.gold < price(id) * n) return false; s.gold -= price(id) * n; keep(s, id, n); return true; }
 export const CRATE = 20000;
 /** A crate off the boat: gold for a surprise. */
 export function crate(s, random = Math.random) { if (s.gold < CRATE) return null; s.gold -= CRATE; const k = random(), rank = k < .03 ? 2 : k < .25 ? 1 : 0, l = RARES.filter(r => r.rank === rank && r.from !== 'crab'), r = l[random() * l.length | 0]; s.found[r.id] = (s.found[r.id] || 0) + 1; s.ever[r.id] = 1; return r; }
