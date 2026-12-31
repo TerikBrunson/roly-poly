@@ -3,7 +3,6 @@
 @font-face { font-family: Pixel; src: url(fonts/pixelify-sans-latin.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: Patrick; src: url(fonts/patrick-hand-400-latin.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Fell; src: url(fonts/im-fell-english-400-latin.woff2) format("woff2"); font-display: swap; }
-@font-face { font-family: Elite; src: url(fonts/special-elite-400-latin.woff2) format("woff2"); font-display: swap; }
 :root { --bar: 56px; }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
@@ -36,6 +35,8 @@ h1 { font: 400 clamp(2.6rem, 11vw, 5rem)/1 Bowlby, sans-serif; text-wrap: balanc
 .rate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .rate button { min-height: 44px; border-radius: 12px; background: #253654; font-weight: 600; }
 .rate button[aria-pressed=true] { background: #f4f7fb; color: #17243a; }
+.rate + textarea { width: 100%; min-height: 46px; resize: none; overflow: hidden; border: 2px solid #3a4f78; border-radius: 12px; background: #1d2c48; color: #f4f7fb; font: inherit; padding: 9px 12px; }
+.rate + textarea::placeholder { color: #b7c4dc; }
 .record { font-weight: 600; min-height: 1.4em; padding: 0 4px; }
 #menu footer { margin-top: 44px; display: grid; gap: 18px; justify-items: start; }
 #menu footer a { color: inherit; font-weight: 600; }
