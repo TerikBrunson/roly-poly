@@ -1,25 +1,26 @@
 // One More Lobster's monsters, what they drop and what you can wear.
 // Hit points, levels, attack bonuses, gear numbers and drop odds follow the Old School RuneScape Wiki (read 30 Dec 2026). Names, pictures and words are our own.
 import { TIERS } from './tiers.js';
-export const METAL = ['Bronze', 'Iron', 'Steel', 'Cobalt', 'Obsidian', 'Star', 'Wyrm'], NEED = [1, 1, 5, 20, 30, 40, 60];
-export const SLOTS = { weapon: 'Weapon', shield: 'Shield', head: 'Head', body: 'Body', legs: 'Legs', feet: 'Feet', neck: 'Neck' };
+import { hpAt } from './grow.js';
+export const METAL = ['Bronze', 'Iron', 'Steel', 'Cobalt', 'Obsidian', 'Star', 'Wyrm', 'Moon'], NEED = [1, 1, 5, 20, 30, 40, 60, 80];
+export const SLOTS = { weapon: 'Weapon', shield: 'Shield', head: 'Head', body: 'Body', legs: 'Legs', feet: 'Feet', neck: 'Neck', back: 'Back' };
 // kind: name, slot, attack by metal, strength by metal, defence by metal, speed (4 is quick, 7 slow), shop price by metal, bars to make one
 const KIND = {
-  d: ['dagger', 'weapon', [4, 5, 8, 11, 15, 25, 40], [3, 4, 7, 10, 14, 24, 40], 0, 4, [10, 35, 125, 325, 800, 8000, 30000], 1],
-  s: ['curved sword', 'weapon', [7, 10, 15, 21, 29, 45, 67], [6, 9, 14, 20, 28, 44, 66], 0, 4, [32, 112, 400, 1040, 2560, 25600, 100000], 2],
-  w: ['longsword', 'weapon', [5, 8, 14, 20, 29, 47, 69], [7, 10, 16, 22, 31, 49, 71], 0, 5, [40, 140, 500, 1300, 3200, 32000, 100000], 2],
-  a: ['battleaxe', 'weapon', [6, 8, 16, 22, 31, 48, 70], [9, 13, 20, 29, 41, 64, 85], 0, 6, [52, 182, 650, 1690, 4160, 41600, 200000], 3],
-  t: ['two-handed sword', 'weapon', [9, 13, 21, 30, 43, 69, 92], [10, 14, 22, 31, 44, 70, 93], 0, 7, [80, 280, 1000, 2600, 6400, 64000, 220000], 3],
-  m: ['half helm', 'head', 0, 0, [4, 5, 8, 11, 15, 23, 35], 0, [24, 84, 300, 780, 1920, 19200, 100000], 1],
-  h: ['full helm', 'head', 0, 0, [5, 7, 10, 14, 21, 32, 48], 0, [44, 154, 550, 1430, 3520, 35200, 150000], 2],
-  q: ['square shield', 'shield', 0, 0, [6, 9, 13, 19, 26, 40, 52], 0, [48, 168, 600, 1560, 3840, 38400, 500000], 2],
-  k: ['tall shield', 'shield', 0, 0, [7, 10, 15, 22, 31, 48, 60], 0, [68, 238, 850, 2210, 5440, 54400, 1600000], 3],
-  c: ['chainmail', 'body', 0, 0, [11, 15, 25, 35, 50, 72, 93], 0, [60, 210, 750, 1950, 4800, 50000, 250000], 3],
-  p: ['breastplate', 'body', 0, 0, [14, 20, 31, 44, 63, 80, 107], 0, [160, 560, 2000, 5200, 16640, 65000, 2000000], 5],
-  l: ['leg plates', 'legs', 0, 0, [7, 10, 16, 22, 31, 49, 66], 0, [80, 280, 1000, 2600, 6400, 64000, 270000], 3],
-  f: ['boots', 'feet', 0, [0, 0, 0, 0, 1, 2, 4], [2, 3, 6, 9, 11, 13, 17], 0, [24, 84, 300, 780, 1920, 12500, 20000], 0],
+  d: ['dagger', 'weapon', [4, 5, 8, 11, 15, 25, 40, 56], [3, 4, 7, 10, 14, 24, 40, 55], 0, 4, [10, 35, 125, 325, 800, 8000, 30000, 90000], 1],
+  s: ['curved sword', 'weapon', [7, 10, 15, 21, 29, 45, 67, 90], [6, 9, 14, 20, 28, 44, 66, 89], 0, 4, [32, 112, 400, 1040, 2560, 25600, 100000, 300000], 2],
+  w: ['longsword', 'weapon', [5, 8, 14, 20, 29, 47, 69, 93], [7, 10, 16, 22, 31, 49, 71, 95], 0, 5, [40, 140, 500, 1300, 3200, 32000, 100000, 300000], 2],
+  a: ['battleaxe', 'weapon', [6, 8, 16, 22, 31, 48, 70, 95], [9, 13, 20, 29, 41, 64, 85, 116], 0, 6, [52, 182, 650, 1690, 4160, 41600, 200000, 500000], 3],
+  t: ['two-handed sword', 'weapon', [9, 13, 21, 30, 43, 69, 92, 124], [10, 14, 22, 31, 44, 70, 93, 126], 0, 7, [80, 280, 1000, 2600, 6400, 64000, 220000, 600000], 3],
+  m: ['half helm', 'head', 0, 0, [4, 5, 8, 11, 15, 23, 35, 46], 0, [24, 84, 300, 780, 1920, 19200, 100000, 300000], 1],
+  h: ['full helm', 'head', 0, 0, [5, 7, 10, 14, 21, 32, 48, 63], 0, [44, 154, 550, 1430, 3520, 35200, 150000, 450000], 2],
+  q: ['square shield', 'shield', 0, 0, [6, 9, 13, 19, 26, 40, 52, 66], 0, [48, 168, 600, 1560, 3840, 38400, 500000, 900000], 2],
+  k: ['tall shield', 'shield', 0, 0, [7, 10, 15, 22, 31, 48, 60, 77], 0, [68, 238, 850, 2210, 5440, 54400, 1600000, 2400000], 3],
+  c: ['chainmail', 'body', 0, 0, [11, 15, 25, 35, 50, 72, 93, 120], 0, [60, 210, 750, 1950, 4800, 50000, 250000, 700000], 3],
+  p: ['breastplate', 'body', 0, 0, [14, 20, 31, 44, 63, 80, 107, 138], 0, [160, 560, 2000, 5200, 16640, 65000, 2000000, 3000000], 5],
+  l: ['leg plates', 'legs', 0, 0, [7, 10, 16, 22, 31, 49, 66, 86], 0, [80, 280, 1000, 2600, 6400, 64000, 270000, 800000], 3],
+  f: ['boots', 'feet', 0, [0, 0, 0, 0, 1, 2, 4, 6], [2, 3, 6, 9, 11, 13, 17, 23], 0, [24, 84, 300, 780, 1920, 12500, 20000, 80000], 0],
 };
-const HEAL = { c: [3, 7, 12, 20], h: [2, 5, 9, 15] }, GOODS = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm' };
+const HEAL = { c: [3, 7, 12, 20, 24, 28], h: [2, 5, 9, 15, 18, 22] }, GOODS = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm', p: 'brew' };
 /** Everything that can sit in the bag or the bank, by id. */
 export const ITEMS = {};
 for (const [c, k] of Object.entries(GOODS)) TIERS[k].forEach((t, i) => { ITEMS[c + i] = { name: c === 'r' ? `Raw ${t[0].toLowerCase()}` : c === 'c' ? `Cooked ${t[0].toLowerCase()}` : t[0], gold: t[3], heal: HEAL[c]?.[i] || 0 }; });
@@ -31,11 +32,12 @@ Object.assign(ITEMS, {
   bn: { name: 'Bones', gold: 2 }, bb: { name: 'Big bones', gold: 10 }, db: { name: 'Dragon bones', gold: 90 }, as: { name: 'Demon ash', gold: 25 }, lb: { name: 'Long bone', gold: 400 }, cb: { name: 'Curved bone', gold: 6000 },
   mt: { name: 'Raw meat', gold: 2, cooks: 'cm' }, cm: { name: 'Roast meat', gold: 4, heal: 3 }, fe: { name: 'Feathers', gold: 1 }, hi: { name: 'Cowhide', gold: 15 }, hg: { name: 'Green dragon skin', gold: 120 }, hu: { name: 'Blue dragon skin', gold: 160 }, hk: { name: 'Black dragon skin', gold: 260 },
   na: { name: 'Air rune', gold: 2 }, nw: { name: 'Water rune', gold: 2 }, ne: { name: 'Earth rune', gold: 2 }, nf: { name: 'Fire rune', gold: 2 }, nc: { name: 'Chaos rune', gold: 25 }, nn: { name: 'Nature rune', gold: 40 }, nl: { name: 'Law rune', gold: 50 }, nd: { name: 'Death rune', gold: 60 }, nb: { name: 'Blood rune', gold: 90 },
-  he: { name: 'Herb', gold: 45 }, se: { name: 'Seeds', gold: 8 }, rr: { name: 'Red root', gold: 60 }, be: { name: 'Beer', gold: 1, heal: 1 }, go: { name: 'Gold ore', gold: 60 },
+  he: { name: 'Herb', gold: 12 }, se: { name: 'Seeds', gold: 8 }, rr: { name: 'Red root', gold: 60 }, be: { name: 'Beer', gold: 1, heal: 1 }, go: { name: 'Gold ore', gold: 60 },
   js: { name: 'Sapphire', gold: 100 }, je: { name: 'Emerald', gold: 200 }, jr: { name: 'Ruby', gold: 400 }, jd: { name: 'Diamond', gold: 800 }, jz: { name: 'Dragon gem', gold: 4000 },
   kh: { name: 'Half a crystal key', gold: 500, opens: 2 }, kg: { name: 'Giant’s key', gold: 200, opens: 1 }, km: { name: 'Mossy key', gold: 300, opens: 1 }, sc: { name: 'Champion’s scroll', gold: 15000 }, q0: { name: 'Small casket', gold: 50, opens: 1 }, q1: { name: 'Iron-bound casket', gold: 200, opens: 1 }, q2: { name: 'Captain’s casket', gold: 800, opens: 1 },
   uk: { name: 'Pirate’s necklace', slot: 'neck', kind: 'neck', metal: 5, need: 1, att: 8, str: 9, def: 8, gold: 30000, col: '#ffb02e' }, ub: { name: 'Seven-league boots', slot: 'feet', kind: 'f', metal: 5, need: 1, att: 4, str: 5, def: 12, gold: 30000 }, uz: { name: 'Admiral’s hat', slot: 'head', kind: 'tricorn', metal: 3, need: 1, att: 5, str: 5, def: 20, gold: 60000 }, df: { name: 'Dragon’s face', gold: 100000 },
 });
+for (const [k, n, col] of [['wood', 'Woodcutting', '#4a9a3a'], ['fish', 'Fishing', '#3a78d8'], ['cook', 'Cooking', '#7a3a9a'], ['fight', 'Fighting', '#c8301e'], ['mine', 'Mining', '#6a7488'], ['smith', 'Smithing', '#d98a2a'], ['farm', 'Farming', '#8aa82a'], ['steal', 'Thieving', '#3a2a5a'], ['brew', 'Brewing', '#1f9a8a']]) ITEMS['y' + k] = { name: `${n} cape`, slot: 'back', kind: 'cape', metal: 0, need: 1, att: 6, str: 6, def: 14, gold: 99, col };
 export const isGear = id => !!ITEMS[id]?.slot;
 /* Drops are [what, one in how many, least, most]. "*" means it rolls again on a shared table. Odds with a 128 in them are the wiki's own fractions. */
 const o = n => 128 / n, GOLD = 'gold';
@@ -69,16 +71,16 @@ export const FOES = [
   ['steel', 'Steel dragon', 246, 210, 22, 215, 215, 0, 70, 4, [['db', 1], ['b1', 1, 5, 5], ['g6l', 256], ['g4k', o(2)], ['g5h', 128], ['g5d', o(4)], ['nb', o(19), 20, 20], [GOLD, o(22), 470, 650], ['b3', o(3)], ['*rare', o(4)], ['*gem', o(4)], ['df', 10000]], 50],
   ['three', 'Three-headed dragon', 276, 240, 25, 240, 240, 0, 90, 4, [['db', 1], ['hk', 1, 2, 2], ['g5w', o(10)], ['g4p', o(9)], ['g4k', o(3)], ['g6m', 128], ['nf', o(5), 300, 300], ['na', o(10), 300, 300], ['nl', o(5), 30, 30], ['nb', o(5), 30, 30], ['l3', o(10), 150, 150], ['b2', o(5), 6, 6], ['b3', o(3)], ['go', o(2), 100, 100], ['up', o(7)], ['c3', o(4), 4, 4], ['*rare', o(8)], ['*gem', o(2)], ['df', 5000]], 65],
 ].map(([id, name, cb, hp, max, att, def, ab, db, spd, drops, fire = 0], i) => ({ i, id, name, cb, hp, max, att, def, ab, db, spd, fire, drops: drops.map(([what, odds, lo = 1, hi = lo]) => ({ id: what, odds, lo, hi })) }));
-export const foe = id => FOES.find(f => f.id === id), most = lvl => 10 + Math.floor(lvl * .9);
+export const foe = id => FOES.find(f => f.id === id), most = hpAt, NONE = { att: 0, str: 0, def: 0, fire: 0 };
 /** Adds up everything worn. */
 export function worn(gear) { const w = { att: 0, str: 0, def: 0, spd: 4, fire: false }; for (const id of Object.values(gear)) { const q = ITEMS[id]; if (!q) continue; w.att += q.att; w.str += q.str; w.def += q.def; if (q.slot === 'weapon') w.spd = q.spd; if (q.fire) w.fire = true; } return w; }
 /** The old game's hit sums: a roll for each side, and the better one tends to win. */
 const lands = (a, d) => a > d ? 1 - (d + 2) / (2 * (a + 1)) : a / (2 * (d + 1));
-export function sums(lvl, w, f) { const L = lvl + 9; return { hit: lands(L * (w.att + 64), (f.def + 9) * (f.db + 64)), max: Math.max(1, Math.floor(.5 + L * (w.str + 64) / 640)), rate: 4 / w.spd, foeHit: lands((f.att + 9) * (f.ab + 64), L * (w.def + 64)), foeRate: 4 / f.spd, burn: w.fire ? 10 : f.fire }; }
+export function sums(lvl, w, f, b = NONE) { const L = lvl + 9, cool = (w.fire ? 1 : 0) + (b.fire ? 1 : 0); return { hit: lands((L + b.att) * (w.att + 64), (f.def + 9) * (f.db + 64)), max: Math.max(1, Math.floor(.5 + (L + b.str) * (w.str + 64) / 640)), rate: 4 / w.spd, foeHit: lands((f.att + 9) * (f.ab + 64), (L + b.def) * (w.def + 64)), foeRate: 4 / f.spd, burn: f.fire ? [f.fire, 10, 0][cool] : 0 }; }
 /** How a fight tends to go: ticks to win, and hit points it costs. */
-export function guess(lvl, w, f) { const s = sums(lvl, w, f), ticks = f.hp / (s.hit * s.max / 2 * s.rate), blow = s.foeHit * f.max / 2; return { ticks, cost: ticks * s.foeRate * (f.fire ? blow * 2 / 3 + s.burn / 6 : blow), worst: Math.max(f.max, f.fire ? s.burn : 0) }; }
+export function guess(lvl, w, f, b) { const s = sums(lvl, w, f, b), ticks = f.hp / (s.hit * s.max / 2 * s.rate), blow = s.foeHit * f.max / 2; return { ticks, cost: ticks * s.foeRate * (f.fire ? blow * 2 / 3 + s.burn / 6 : blow), worst: Math.max(f.max, f.fire ? s.burn : 0) }; }
 /** 0 fine, 1 risky, 2 he will probably die. */
-export function danger(lvl, w, f, hp = most(lvl)) { const g = guess(lvl, w, f); return g.cost > hp * 1.1 || g.worst >= hp ? 2 : g.cost > hp * .5 || g.worst > hp * .6 ? 1 : 0; }
+export function danger(lvl, w, f, b, hp = most(lvl)) { const g = guess(lvl, w, f, b); return g.cost > hp * 1.1 || g.worst >= hp ? 2 : g.cost > hp * .5 || g.worst > hp * .6 ? 1 : 0; }
 // Suggested level: the first one where somebody in the armour of that level manages with some food.
 const plain = l => { const m = NEED.reduce((a, n, i) => l >= n ? i : a, 0); return ['s', 'h', 'p', 'l', 'k'].map(k => `g${m}${k}`); };
 for (const f of FOES) { f.level = 99; for (let l = 1; l < 100; l++) { const kit = plain(l); if (f.fire) kit[4] = 'ud'; const g = guess(l, worn(kit), f); if (g.cost <= most(l) * (f.fire ? 2.4 : .8) && g.worst < most(l) * .6 && g.ticks < 90) { f.level = l; break; } }

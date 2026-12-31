@@ -1,6 +1,8 @@
 @font-face { font-family: Rubik; src: url(fonts/rubik-latin.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
 @font-face { font-family: Bowlby; src: url(fonts/bowlby-one-400-latin.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Pixel; src: url(fonts/pixelify-sans-latin.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+/* Pixelify Sans draws 2 and 5 almost alike, so numbers come from Press Start 2P (also under the Open Font License). */
+@font-face { font-family: Pixel; src: url(fonts/press-start-digits.woff2) format("woff2"); font-weight: 400 700; size-adjust: 75%; unicode-range: U+30-39; font-display: swap; }
 @font-face { font-family: Patrick; src: url(fonts/patrick-hand-400-latin.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Fell; src: url(fonts/im-fell-english-400-latin.woff2) format("woff2"); font-display: swap; }
 :root { --bar: 56px; }
