@@ -97,6 +97,13 @@ export const PET = {
   crab: (y, s) => { ball(y, 0, -4 - s, 5, 3, 'pet'); ball(y, -6, -8 - s, 2, 3, 'pet'); ball(y, 6, -8 - s, 2, 3, 'pet'); r(y, -2, -9 - s, 1, 2, '#fff'); r(y, 2, -9 - s, 1, 2, '#fff'); for (const q of [-4, -1, 3]) r(y, q + s, -1, 1, 1, '#7a2012'); },
 };
 /** A still picture of a pet, or its shadow when nobody has met it yet. */
+const SPLAT = { me: ['#e8452c', '#b8241a', '#7a1210'], foe: ['#b45ad0', '#8a2a9a', '#561464'], pet: ['#ffa04a', '#d8721a', '#8f4410'], big: ['#ffd84a', '#e09a10', '#96600a'], no: ['#7a9ac8', '#4c6a94', '#2e4466'] }, splats = {};
+/** What a number stands on when somebody is hit: a jagged splash, or a flat plate for a miss. A transparent picture, one per kind. */
+export function splatPic(kind) {
+  if (splats[kind]) return splats[kind]; const [hi, mid, lo] = SPLAT[kind], flat = kind === 'no', w = 20, h = flat ? 11 : 20, c = canvas(w, h), x = c.getContext('2d'), R = [9.4, 6.4, 8.6, 6, 9.4, 6.6, 8.2, 6.2, 9.2, 6, 8.8, 6.4, 9.4, 6.2, 8.4, 6.4];
+  const inside = (i, j) => { if (i < 0 || j < 0 || i >= w || j >= h) return false; if (flat) return Math.min(i, w - 1 - i) + Math.min(j, h - 1 - j) > 1; const p = i - w / 2 + .5, q = j - h / 2 + .5, a = (Math.atan2(q, p) / Math.PI / 2 + 1) % 1 * R.length, k = Math.floor(a); return Math.hypot(p, q) < lerp(R[k % R.length], R[(k + 1) % R.length], a - k); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (inside(i, j)) r(x, i, j, 1, 1, !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1) ? '#1a0f0c' : j < h * .32 ? hi : j < h * .72 ? mid : lo); return splats[kind] = c.toDataURL();
+}
 export function petPic(k, met) { const c = canvas(28, 22), x = c.getContext('2d'); const own = mine('pet:' + k); inked(x, 14, 20, y => own ? stamp(y, 'pet:' + k) : PET[k](y, 0, 1), own ? null : undefined); if (!met) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#1c1610'; x.fillRect(0, 0, 28, 22); } return c.toDataURL(); }
 /* Things he works at. */
 function rocks(x, a, b, tier) { ball(x, a, b - 9, 14, 11, 'stone'); ball(x, a + 11, b - 4, 8, 6, 'stone'); ball(x, a - 10, b - 3, 7, 5, 'stone'); for (const [p, q, s] of [[-5, -13, 3], [3, -8, 3], [6, -15, 2], [-8, -6, 2], [12, -6, 2], [0, -17, 2]]) ball(x, a + p, b + q, s, s * .8, 'ore' + tier); }
