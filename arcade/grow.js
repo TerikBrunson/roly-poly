@@ -13,13 +13,14 @@ export const MILES = {
   farm: [[10, 'Green fingers', 'Twice as many herbs in the rows', { herbs: 1 }], ...twins([], 'Full rows', 'crops'), [40, 'Good soil', 'Crops come up more often', { fast: .06 }], [80, 'Something shiny', 'Rubies turn up in the soil', { find: ['jr', 400] }]],
   steal: [[10, 'Quick legs', 'Back on the job in half the time when caught', { legs: 1 }], [20, 'Deep pockets', 'A fifth more gold', { purse: .2 }], [40, 'Rings too', 'Now and then he comes away with a sapphire', { find: ['js', 200] }], [70, 'Deeper pockets', 'Half as much gold again', { purse: .3 }], [80, 'Soft shoes', 'Gets away with it more often', { fast: .05 }], [95, 'Ghost', 'He is never caught again', { ghost: 1 }]],
   brew: [[10, 'Clean glass', 'Potions come quicker', { fast: .08 }], ...twins([], 'Two bottles', 'potions'), [40, 'Sips without asking', 'He can drink potions in a fight, even while you are away', { sip: 1 }], [80, 'Strong stuff', 'Potions last twice as long', { long: 1 }]],
+  pray: [[10, 'Candle stub', 'Faith comes back a quarter faster', { calm: .25 }], [20, 'Old hymn', 'Burying bones gives half as much xp again', { dig: .5 }], [40, 'Thick altar', 'One offered bone in four is not used up', { spare: .25 }], [70, 'Open ears', 'Guards change by themselves to fit the monster', { ears: 1 }], [80, 'Peace and quiet', 'Prayers cost a fifth less faith', { cheap: .2 }], [95, 'Saintly', 'Faith comes back twice as fast', { calm: .75 }]],
 };
 for (const k in MILES) MILES[k] = [...MILES[k], RARE].sort((a, b) => a[0] - b[0]).map(([level, name, how, does]) => ({ level, name, how, does }));
 /** Everything a skill's level has earned, added up. */
 export function perksAt(k, level) { const e = { two: 0, fast: 0, rare: 0, find: [] }; for (const m of MILES[k]) if (level >= m.level) for (const [q, v] of Object.entries(m.does)) q === 'find' ? e.find.push(v) : e[q] = (e[q] || 0) + v; return e; }
 /** Everything still to come in a skill, nearest first. `all` includes what he already has. */
 export function ahead(k, level, all = false, foes = []) {
-  const l = [...MILES[k].map(m => ({ level: m.level, name: m.name, how: m.how })), ...(TIERS[k] || []).map(t => ({ level: t[1], name: t[0], how: k === 'steal' ? 'A new pocket' : 'New, and worth more xp' })), ...(k === 'fight' ? foes : []), { level: 99, name: 'The cape', how: 'Only for the very best' }];
+  const l = [...MILES[k].map(m => ({ level: m.level, name: m.name, how: m.how })), ...(TIERS[k] || []).map(t => ({ level: t[1], name: t[0], how: k === 'steal' ? 'A new pocket' : k === 'pray' ? 'A better place to pray, for more xp' : 'New, and worth more xp' })), ...(k === 'fight' || k === 'pray' ? foes : []), { level: 99, name: 'The cape', how: 'Only for the very best' }];
   return l.filter(q => all || q.level > level).sort((a, b) => a.level - b.level);
 }
 export const hpAt = level => 10 + Math.floor(level * .9) + (perksAt('fight', level).hp || 0);

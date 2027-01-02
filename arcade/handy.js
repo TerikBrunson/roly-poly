@@ -2,6 +2,7 @@
 import { ITEMS, FOES, TABLES, CHESTS } from './loot.js';
 import { TIERS } from './tiers.js';
 import { isPotion } from './grow.js';
+import { isBone } from './pray.js';
 const MADE = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm', p: 'brew' };
 export const KINDS = { gear: 'To wear', food: 'Food', potion: 'Potions', rune: 'Runes and arrows', stuff: 'Materials', gem: 'Gems and treasure', bone: 'Bones and skins' }, ORDER = Object.keys(KINDS);
 /** What sort of thing it is. */
@@ -25,4 +26,4 @@ export function sources(id) {
 /** What to do for one goal of the story: the job, and which kind of it. */
 export function route(g) { if (g.kind === 'beat') return { job: 'fight', pick: g.what }; if (g.kind === 'level') return { job: g.what }; if (g.kind === 'give') return { job: MADE[g.what[0]], tier: +g.what[1] }; return { boss: g.kind }; }
 /** Puts right the part of a save that belongs here. */
-export function mendHandy(o, s) { for (const k of ['bag', 'bank']) if (BY[s.by?.[k]]) o.by[k] = s.by[k]; for (const k in s.auto || {}) if (ITEMS[k] && s.auto[k]) o.auto[k] = 1; if (/^n[a-z]$/.test(s.spell)) o.spell = s.spell; return o; }
+export function mendHandy(o, s) { for (const k of ['bag', 'bank']) if (BY[s.by?.[k]]) o.by[k] = s.by[k]; for (const k in s.auto || {}) if (ITEMS[k] && s.auto[k]) o.auto[k] = s.auto[k] === 2 && isBone(k) ? 2 : 1; if (/^n[a-z]$/.test(s.spell)) o.spell = s.spell; return o; }

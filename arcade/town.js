@@ -7,7 +7,7 @@ const lv = (s, k) => levelOf(s.xp[k], k), pickOf = (l, random) => l[Math.floor(r
 /* Bounties: a number of one monster to beat, for marks to spend at the board. */
 export const PERKS = {
   hood: { name: 'Hunter’s hood', cost: 25, how: 'Hits a sixth harder on a bounty' }, sack: { name: 'Bigger bag', cost: 30, how: 'Four more spaces in the bag' }, purse: { name: 'Heavy purse', cost: 35, how: 'A quarter more gold from monsters' },
-  horn: { name: 'Loud horn', cost: 40, how: 'Huge ones turn up twice as often' }, urn: { name: 'Bone urn', cost: 45, how: 'Bones and ash turn into Fighting xp' }, nose: { name: 'Nose for maps', cost: 50, how: 'Treasure maps turn up twice as often' },
+  horn: { name: 'Loud horn', cost: 40, how: 'Huge ones turn up twice as often' }, urn: { name: 'Bone urn', cost: 45, how: 'Bones and ash give Fighting xp as they drop, and you still keep them' }, nose: { name: 'Nose for maps', cost: 50, how: 'Treasure maps turn up twice as often' },
 };
 export const has = (s, k) => !!s.perks?.[k], HUGE = 60, SKIP = 3;
 /** Somebody he can beat without much risk, and not the one he just did. */
@@ -70,7 +70,7 @@ export function answer(s, v, what, random = Math.random) {
   if (v.kind === 'lamp') { if (!(what in s.xp)) return null; const xp = lv(s, what) * 40; s.xp[what] += xp; return { ok: true, xp, say: `${xp} xp, just like that.` }; }
   if (v.kind === 'star') { if (--v.left > 0) return { more: true, ok: true }; const l = lv(s, 'mine'), id = l < 15 ? 'o0' : l < 30 ? 'o1' : l < 60 ? 'o2' : 'o3', gem = pickOf(['js', 'js', 'je', 'je', 'jr', 'jd'], random); s.bank[id] = (s.bank[id] || 0) + 25; s.bank[gem] = (s.bank[gem] || 0) + 1; s.xp.mine += l * 30; return { ok: true, say: `It cracks open: 25 ${ITEMS[id].name.toLowerCase()} and a ${ITEMS[gem].name.toLowerCase()}, sent to the bank.` }; }
   if (what !== v.want) return { ok: false, say: v.kind === 'pie' ? 'Not THAT one! She hits him with the tray.' : 'Wrong! The crowd groans. There is a crowd.' };
-  if (v.kind === 'pie') { s.bank[what] = (s.bank[what] || 0) + 12; return { ok: true, say: `Good boy. She sends 12 ${ITEMS[what].name.toLowerCase()} to the bank.` }; } s.gold += v.purse; return { ok: true, say: `Correct! ${v.purse} gold.` };
+  if (v.kind === 'pie') { s.bank[what] = (s.bank[what] || 0) + 12; return { ok: true, say: `Lovely. She sends 12 ${ITEMS[what].name.toLowerCase()} to the bank.` }; } s.gold += v.purse; return { ok: true, say: `Correct! ${v.purse} gold.` };
 }
 /** Puts right the part of a save that belongs here. */
 export function mend(o, s) {

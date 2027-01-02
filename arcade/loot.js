@@ -46,7 +46,7 @@ Object.assign(ITEMS, { xs: { name: 'Old bow', slot: 'weapon', kind: 'bow', style
 export const SPELLS = [['Air dart', 'na', 1, 2], ['Water dart', 'nw', 10, 3], ['Earth dart', 'ne', 20, 5], ['Fire dart', 'nf', 35, 8], ['Chaos bolt', 'nc', 50, 11], ['Death bolt', 'nd', 65, 16], ['Blood bolt', 'nb', 80, 24]].map(([name, rune, level, max]) => ({ name, rune, level, max }));
 export const STYLE = { sword: 'a blade', bow: 'arrows', magic: 'magic' };
 const WEAK = { chicken: 'bow', cow: 'sword', rat: 'sword', goblin: 'magic', skeleton: 'sword', guard: 'magic', hill: 'bow', moss: 'magic', ice: 'magic', lesser: 'bow', dust: 'magic', green: 'bow', fire: 'magic', mage: 'bow', blue: 'bow', gargoyle: 'sword', blink: 'bow', demon: 'magic', black: 'bow', steel: 'magic', three: 'bow' }, QUIVER = { goblin: 'a0', guard: 'a1', hill: 'a2', lesser: 'a3', fire: 'a4' };
-for (const [k, n, col] of [['wood', 'Woodcutting', '#4a9a3a'], ['fish', 'Fishing', '#3a78d8'], ['cook', 'Cooking', '#7a3a9a'], ['fight', 'Fighting', '#c8301e'], ['mine', 'Mining', '#6a7488'], ['smith', 'Smithing', '#d98a2a'], ['farm', 'Farming', '#8aa82a'], ['steal', 'Thieving', '#3a2a5a'], ['brew', 'Brewing', '#1f9a8a']]) ITEMS['y' + k] = { name: `${n} cape`, slot: 'back', kind: 'cape', metal: 0, need: 1, att: 6, str: 6, def: 14, gold: 99, col };
+for (const [k, n, col] of [['wood', 'Woodcutting', '#4a9a3a'], ['fish', 'Fishing', '#3a78d8'], ['cook', 'Cooking', '#7a3a9a'], ['fight', 'Fighting', '#c8301e'], ['mine', 'Mining', '#6a7488'], ['smith', 'Smithing', '#d98a2a'], ['farm', 'Farming', '#8aa82a'], ['steal', 'Thieving', '#3a2a5a'], ['brew', 'Brewing', '#1f9a8a'], ['pray', 'Prayer', '#e8e0c0']]) ITEMS['y' + k] = { name: `${n} cape`, slot: 'back', kind: 'cape', metal: 0, need: 1, att: 6, str: 6, def: 14, gold: 99, col };
 export const isGear = id => !!ITEMS[id]?.slot;
 /* Drops are [what, one in how many, least, most]. "*" means it rolls again on a shared table. Odds with a 128 in them are the wiki's own fractions. */
 const o = n => 128 / n, GOLD = 'gold';
@@ -104,6 +104,8 @@ const plain = l => { const m = NEED.reduce((a, n, i) => l >= n ? i : a, 0); retu
 for (const f of FOES) { f.level = 99; for (let l = 1; l < 100; l++) { const kit = plain(l); if (f.fire) kit[4] = 'ud'; const g = guess(l, worn(kit), f); if (g.cost <= most(l) * (f.fire ? 2.4 : .8) && g.worst < most(l) * .6 && g.ticks < 90) { f.level = l; break; } }
 FOES.sort((a, b) => a.level - b.level || a.cb - b.cb).forEach((f, i) => { f.i = i; }); }
 /** What one win leaves on the ground: a list of [id, how many]. "gold" is coins. */
+/** One roll on a shared table: [[id, how many]], or nothing. */
+export const roll = (name, random = Math.random) => spill({ drops: [{ id: '*' + name, odds: 1 }] }, random);
 export function spill(f, random = Math.random) {
   const out = [], table = name => { const t = TABLES[name]; let k = random() * t.of; for (const [id, w, n = 1] of t.l) { k -= w; if (k < 0) return id[0] === '*' ? table(id.slice(1)) : out.push([id, n]); } };
   for (const d of f.drops) if (random() * d.odds < 1) d.id[0] === '*' ? table(d.id.slice(1)) : out.push([d.id, d.lo + Math.floor(random() * (d.hi - d.lo + 1))]); return out;

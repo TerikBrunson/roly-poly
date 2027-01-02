@@ -3,7 +3,7 @@ import { seeded, shuffle } from './kit.js';
 /* One More Lobster: a curve that starts kind and ends cruel */
 // Each level costs more than the one before: twice as much every 7 levels, and from level 40 on every 6. About three weeks (504 hours) of running time to 99.
 // Some jobs are quicker by nature, so past level 40 their levels cost more, bit by bit, to keep every skill about as far.
-const STEEP = 42, QUICK = { wood: .95, fish: 1.35, mine: 1.17, farm: 1.17, steal: 1.12, fight: 1.5, cook: 1.72, smith: 1.66, brew: 1.06 };
+const STEEP = 42, QUICK = { wood: .95, fish: 1.35, mine: 1.17, farm: 1.17, steal: 1.12, fight: 1.5, cook: 1.72, smith: 1.66, brew: 1.06, pray: 1 };
 const curve = (steep, quick = 1) => { const l = [0, 0]; for (let i = 1, s = 0; i < 100; i++) { s += Math.floor((i + 300 * 2 ** (i / 7 + (steep ? Math.max(0, i - 40) / STEEP : 0))) * (1 + (quick - 1) * Math.min(1, Math.max(0, (i - 40) / 25)))); l.push(Math.floor(s / 4)); } return l; };
 const OLD = curve(false), PLAIN = curve(true), STEPS = Object.fromEntries(Object.entries(QUICK).map(([k, q]) => [k, curve(true, q)])), stepsOf = k => STEPS[k] || PLAIN;
 /** The xp it takes to reach a level, and the level some xp is worth, in one skill. */
