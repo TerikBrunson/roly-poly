@@ -5,7 +5,7 @@ import { perksAt, boosts } from './grow.js';
 /** Prayer xp for burying one. On an altar, while he prays, it is worth three times as much. */
 export const BONES = { bn: 5, bb: 15, db: 72, as: 25, lb: 150, cb: 1500 }, ALTAR = 3;
 /** How a monster hits. Some know more than one way, and pick one each time they turn up. */
-export const HITS = Object.fromEntries(FOES.map(f => [f.id, { guard: ['sword', 'bow'], moss: ['sword', 'magic'], ice: ['sword', 'magic'], lesser: ['sword', 'magic'], dust: ['magic'], mage: ['magic'], blink: ['magic', 'sword'], fire: ['sword', 'magic'], gargoyle: ['sword', 'bow'], demon: ['sword', 'magic'], black: ['sword', 'magic'], steel: ['sword', 'bow'], three: ['sword', 'bow', 'magic'] }[f.id] || ['sword']]));
+export const HITS = Object.fromEntries(FOES.map(f => [f.id, { guard: ['sword', 'bow'], moss: ['sword', 'magic'], ice: ['sword', 'magic'], lesser: ['sword', 'magic'], dust: ['magic'], mage: ['magic'], blink: ['magic', 'sword'], fire: ['sword', 'magic'], gargoyle: ['sword', 'bow'], demon: ['sword', 'magic'], black: ['sword', 'magic'], steel: ['sword', 'bow'], three: ['sword', 'bow', 'magic'], chef: ['sword', 'bow'], witch: ['magic'], thief: ['sword', 'bow'], monk: ['magic', 'sword'], forge: ['sword', 'magic'] }[f.id] || ['sword']]));
 export const WAY = { sword: 'claws and blades', bow: 'arrows', magic: 'magic' }, WARD = .6;
 /* One of each kind at a time. Costs are faith per tick (1.8 seconds) while something is standing in front of him. */
 export const PRAYERS = [

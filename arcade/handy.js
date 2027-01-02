@@ -3,6 +3,7 @@ import { ITEMS, FOES, TABLES, CHESTS } from './loot.js';
 import { TIERS } from './tiers.js';
 import { isPotion } from './grow.js';
 import { isBone } from './pray.js';
+import { base } from './charms.js';
 const MADE = { l: 'wood', r: 'fish', c: 'cook', o: 'mine', b: 'smith', h: 'farm', p: 'brew' };
 export const KINDS = { gear: 'To wear', food: 'Food', potion: 'Potions', rune: 'Runes and arrows', stuff: 'Materials', gem: 'Gems and treasure', bone: 'Bones and skins' }, ORDER = Object.keys(KINDS);
 /** What sort of thing it is. */
@@ -20,7 +21,7 @@ export const plural = (name, n) => n === 1 || /s$|ore$|meat$|armour$|ash$|fish$|
 const share = (table, id, deep = 0) => { const t = TABLES[table]; return t.l.reduce((a, [q, w]) => a + w / t.of * (q === id ? 1 : q[0] === '*' && deep < 4 ? share(q.slice(1), id, deep + 1) : 0), 0); };
 /** Every way to get one: who drops it and how often (one in so many), what it is inside of, and the job that makes it. */
 export function sources(id) {
-  const from = []; for (const f of FOES) { const miss = f.drops.reduce((a, d) => a * (1 - Math.min(1, (d.id === id ? 1 : d.id[0] === '*' ? share(d.id.slice(1), id) : 0) / d.odds)), 1); if (miss < 1 - 1e-7) from.push({ foe: f, odds: 1 / (1 - miss) }); }
+  id = base(id); const from = []; for (const f of FOES) { const miss = f.drops.reduce((a, d) => a * (1 - Math.min(1, (d.id === id ? 1 : d.id[0] === '*' ? share(d.id.slice(1), id) : 0) / d.odds)), 1); if (miss < 1 - 1e-7) from.push({ foe: f, odds: 1 / (1 - miss) }); }
   const c = id[0], k = /^[lrcobhp]\d$/.test(id) ? MADE[c] : null; return { foes: from.sort((a, b) => a.odds - b.odds), chests: Object.keys(CHESTS).filter(q => CHESTS[q].sure.some(x => x[0] === id) || CHESTS[q].l.some(x => x[0] === id)), job: k && { k, level: TIERS[k][+id[1]][1], tier: +id[1] } };
 }
 /** What to do for one goal of the story: the job, and which kind of it. */
